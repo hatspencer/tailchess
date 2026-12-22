@@ -16,6 +16,7 @@ var (
 	Colors      = []string{"white", "black", "random"}
 	BoardThemes = []string{"classic", "green", "blue", "midnight", "mono"}
 	PieceStyles = []string{"auto", "pixel", "glyph", "letter"}
+	BlockSets   = []string{"quadrant", "octant", "half"}
 	FrameRates  = []string{"auto", "30", "20", "15"}
 )
 
@@ -99,6 +100,9 @@ func (c *Config) BoardTheme() string { return c.Get("board_theme") }
 
 // Pieces is how the pieces are drawn, one of PieceStyles.
 func (c *Config) Pieces() string { return c.Get("pieces") }
+
+// Blocks is the characters that the board is drawn with, one of BlockSets.
+func (c *Config) Blocks() string { return c.Get("blocks") }
 
 // FPS is the most frames each second while pieces move, 0 when the screen decides it.
 func (c *Config) FPS() int {

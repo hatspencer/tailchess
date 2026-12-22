@@ -195,7 +195,7 @@ func (m *Model) promotionBox(w, h int) ([]string, int, int) {
 	}
 	rows := make([]string, ch+1)
 	for i, t := range promotions {
-		art := board.Sprite(chess.NewPiece(c, t), ch, board.Theme(m.cfg.BoardTheme()), i%2 == 0)
+		art := board.Sprite(chess.NewPiece(c, t), ch, board.Theme(m.cfg.BoardTheme()), board.Blocks(m.cfg.Blocks()), i%2 == 0)
 		for y := range ch {
 			row := ""
 			if y < len(art) {

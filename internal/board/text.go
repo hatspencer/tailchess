@@ -55,7 +55,7 @@ func renderText(s *Scene, l Layout, st *stage) []string {
 	}
 	for _, m := range st.moves {
 		x, y := origin(l, m.x, m.y)
-		g.put(round(x)+(l.SqW-1)/2, round(y/2)+(l.SqH-1)/2, l.symbol(m.piece))
+		g.put(round(x/cellW)+(l.SqW-1)/2, round(y/cellH)+(l.SqH-1)/2, l.symbol(m.piece))
 	}
 	for sq := range chess.NoSquare {
 		m := &st.marks[sq]
@@ -132,7 +132,7 @@ func (g *textGrid) particles(s *Scene, l Layout) {
 	at := func(file, rank float64, m mote, r rune) {
 		x, y := origin(l, file, rank)
 		if m.alpha > 0.3 {
-			g.put(int(math.Floor(x+(0.5+m.x)*size)), int(math.Floor(y/2+(0.5+m.y)*tall)), r)
+			g.put(int(math.Floor(x/cellW+(0.5+m.x)*size)), int(math.Floor(y/cellH+(0.5+m.y)*tall)), r)
 		}
 	}
 	for _, a := range s.Anims {

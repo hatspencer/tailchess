@@ -24,6 +24,7 @@ func main() {
 	h := flag.Int("h", 41, "height in cells")
 	theme := flag.String("theme", "classic", strings.Join(board.Themes(), ", "))
 	style := flag.String("style", "auto", strings.Join(board.Styles(), ", "))
+	blocks := flag.String("blocks", "quadrant", strings.Join(board.BlockSets(), ", "))
 	scene := flag.String("scene", "start", "start, marks, move, capture, castle, promote, mate")
 	at := flag.String("at", "0", "instants in milliseconds, comma-separated")
 	flip := flag.Bool("flip", false, "Black at the bottom")
@@ -32,7 +33,7 @@ func main() {
 	ui.InitColor(false)
 
 	s := scenes(*scene)
-	s.Theme, s.Style, s.Flip = board.Theme(*theme), board.Style(*style), *flip
+	s.Theme, s.Style, s.Blocks, s.Flip = board.Theme(*theme), board.Style(*style), board.Blocks(*blocks), *flip
 	for _, f := range strings.Split(*at, ",") {
 		ms, err := strconv.Atoi(f)
 		if err != nil {

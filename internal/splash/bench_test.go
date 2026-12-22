@@ -19,3 +19,25 @@ func BenchmarkFrame(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkMark(b *testing.B) {
+	for _, p := range []string{"truecolor", "256"} {
+		b.Run(p, func(b *testing.B) {
+			colour(b, p, true)
+			b.ReportAllocs()
+			for i := 0; b.Loop(); i++ {
+				MarkRowsAt(100, 40, time.Duration(i%75)*sweepTick)
+			}
+		})
+	}
+}
+
+// The outlines become pixels once in a run, in the first frame that shows them.
+func BenchmarkRasterise(b *testing.B) {
+	for b.Loop() {
+		for _, s := range glyphs {
+			rasterise(s, tileW, tileH, nil)
+		}
+		rasterise(knight, knightW+markGap, knightH, pose{}.bend)
+	}
+}

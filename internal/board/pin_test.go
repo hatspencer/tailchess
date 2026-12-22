@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// The pinned scenes: a hash of the pixels and of the characters over them, before the colours
-// become sequences. A change that only makes the renderer faster keeps each hash. A wanted
+// The pinned scenes: a hash of the pixels and of the characters over them, before the encoder
+// makes text of them. A change that only makes the renderer faster keeps each hash. A wanted
 // change of the picture gets the new hashes from the message of the test.
 func TestPicturePins(t *testing.T) {
 	quiet := NewScene(fen(startFEN))
@@ -61,24 +61,24 @@ func TestPicturePins(t *testing.T) {
 func still(s Scene) Scene { s.Still = true; return s }
 
 var pins = map[string]uint64{
-	"quiet flip=false":       0x1497de122c5a8d5d,
-	"quiet flip=true":        0x3cc1540ff396eca1,
-	"quiet small flip=false": 0xeb6e80bb5be3eb4e,
-	"quiet small flip=true":  0xae57f250cf73bf26,
-	"glyphs flip=false":      0xdc910c421b7ec5ab,
-	"glyphs flip=true":       0x4739f57495e2cb2f,
-	"letters flip=false":     0x1f0814cac29c512b,
-	"letters flip=true":      0x35505957f0d57e3,
-	"glide flip=false":       0x5a57574c7a441e76,
-	"glide flip=true":        0x2e684cd12bcd3c68,
-	"busy flip=false":        0x289a63384f8daaec,
-	"busy flip=true":         0x7be5c0f974c19e31,
-	"confetti flip=false":    0x43051c7300017aa,
-	"confetti flip=true":     0x8783478de1f530cb,
-	"morph flip=false":       0x7a11ec6917951671,
-	"morph flip=true":        0x5831a3794bb8252c,
-	"still flip=false":       0x37c1968e5384d76f,
-	"still flip=true":        0x6b2b30b83a8b646f,
-	"busy 16 flip=false":     0xe76ca540d4617431,
-	"busy 16 flip=true":      0x5c278d976cf9ba8d,
+	"quiet flip=false":       0xe9581ec189a760cb,
+	"quiet flip=true":        0xba14d92e468be96f,
+	"quiet small flip=false": 0xa7ab246fef7d48a1,
+	"quiet small flip=true":  0xf3662b0008adade5,
+	"glyphs flip=false":      0xc38233888ae30a53,
+	"glyphs flip=true":       0x90517198bef4777,
+	"letters flip=false":     0x575a82a7e2cb6fe3,
+	"letters flip=true":      0xedfb4c574411d85b,
+	"glide flip=false":       0xfd1d35ec960f1356,
+	"glide flip=true":        0x78aa6cdfc49862eb,
+	"busy flip=false":        0x70e6a1b7274882bd,
+	"busy flip=true":         0xfb37d6a8aec28474,
+	"confetti flip=false":    0x473e18c39549e081,
+	"confetti flip=true":     0x67dbdb85cb902f59,
+	"morph flip=false":       0x8d67aed6eee10a92,
+	"morph flip=true":        0xf3d9a3a0c2a5cde6,
+	"still flip=false":       0x343f7dcf79ded7b5,
+	"still flip=true":        0xf8f1a2c2af3d5d09,
+	"busy 16 flip=false":     0xdb71548acab7190b,
+	"busy 16 flip=true":      0x2a4d72326cae9eba,
 }

@@ -6,7 +6,7 @@ import (
 )
 
 // The size of the mark that MarkRows draws, in cells.
-const MarkHeight = markPxH / 2
+const MarkHeight = markH / 2
 
 // MarkWidth is the width of each row of MarkRows.
 func MarkWidth() int { return markW }
@@ -62,20 +62,18 @@ func MarkRowsAt(w, h int, elapsed time.Duration) []string {
 	}
 	t := math.Mod(max(elapsed, 0).Seconds(), idleCycle.Seconds())
 	p := newPalette()
-	g := newGrid(markW, markPxH)
+	g := newGrid(p, markW, MarkHeight)
 	defer g.free()
 	p.drawRank(g, 0, 0)
 	f := (t - idleSweep) / idleFor
+	heat := func(x, y float64) float64 { return 0.6 * sweepAt(x, y, f) }
 	for _, l := range letters {
-		l.draw(g, 0, letterY0, func(x, y int) pixel {
-			return pixel{hex: mix(p.letter(l, y), p.hot, 0.6*sweepAt(x, y, f)), lit: true}
-		})
+		p.drawLetter(g, l, 0, rankY0, 1, heat)
 	}
-	how := pose{
+	p.drawKnight(g, 0, 0, pose{
 		blink: within(t, blinks[0], blinkFor) || within(t, blinks[1], blinkFor),
 		nod:   within(t, idleSweep-nodFor, nodFor),
-	}
-	p.drawKnight(g, 0, knightY0, how, func(x, y int) float64 { return 0.6 * sweepAt(x, y, f) })
+	}, heat)
 	return g.rows()
 }
 
@@ -85,13 +83,11 @@ func within(t, from, length float64) bool { return t >= from && t < from+length 
 // knight. The rows have equal width. Without colour, they are app.WordmarkArt.
 func SmallMark() []string {
 	p := newPalette()
-	g := newGrid(rankW, tileH)
+	g := newGrid(p, rankW, tileH/2)
 	defer g.free()
 	p.drawRank(g, -rankX0, -rankY0)
 	for _, l := range letters {
-		l.draw(g, -rankX0, letterY0-rankY0, func(_, y int) pixel {
-			return pixel{hex: p.letter(l, y), lit: true}
-		})
+		p.drawLetter(g, l, -rankX0, 0, 1, nil)
 	}
 	return g.rows()
 }

@@ -35,6 +35,12 @@ const (
 	gutterH = 1
 )
 
+// Room for the frame, on each side of the board: the coordinates lie on it.
+const (
+	frameW = gutterW
+	frameH = gutterH
+)
+
 // Layout is where the board lies in an area of W by H cells.
 type Layout struct {
 	W, H int
@@ -44,6 +50,9 @@ type Layout struct {
 	X, Y int
 	// Coords is whether the coordinates fit and are drawn.
 	Coords bool
+	// Frame is whether there is room for a frame around the squares. The coordinates are then a
+	// part of it.
+	Frame bool
 	// Flip is Black at the bottom.
 	Flip bool
 	// Style is what is drawn: Pixel, Glyphs or Letters, never Auto.
@@ -83,22 +92,34 @@ func Fit(w, h int, style Style, coords bool) Layout {
 			l.Coords = true
 			l.X, l.Y = max(l.X, gutterW), (freeH-gutterH)/2
 		}
+		if l.Style == Pixel && freeW >= 2*frameW && freeH >= 2*frameH {
+			l.Frame = true
+			l.Y = max(l.Y, frameH)
+		}
 		return l
 	}
 	l.TooSmall = true
 	return l
 }
 
+// pixels is how many pixels a square has across and down.
+func (l Layout) pixels() int { return cellW * l.SqW }
+
 // raise is how many pixels the coloured squares are above their cells. A character fills one row,
-// so in a square of two rows it is at the top. One pixel up, and the square has half a row above
-// the character and half a row below it. In the first row of the area, the top squares lose that
-// pixel.
+// so in a square of two rows it is at the top. Half a row up, and the square has half a row above
+// the character and half a row below it. In the first row of the area, the top squares lose those
+// pixels.
 func (l Layout) raise() int {
 	if l.SqH == 2 {
-		return 1
+		return cellH / 2
 	}
 	return 0
 }
+
+// FrameSize is the smallest area in which squares of rows cells in height fit with the
+// coordinates and a frame around them. It is wider than MinSize, and a screen that has the room
+// can give it to the board.
+func FrameSize(rows int) (w, h int) { return 16*rows + 2*frameW, 8*rows + 2*frameH }
 
 // Layout is where Render draws the scene in an area of w by h cells: what a mouse click is
 // tested against.
@@ -129,12 +150,15 @@ func (l Layout) SquareAt(x, y int) (chess.Square, bool) {
 	return l.squareOf(x/l.SqW, y/l.SqH), true
 }
 
-// Bounds is the area of the board with its coordinates.
+// Bounds is the area of the board with its coordinates and its frame.
 func (l Layout) Bounds() Rect {
 	if l.TooSmall {
 		return Rect{}
 	}
 	r := Rect{l.X, l.Y, 8 * l.SqW, 8 * l.SqH}
+	if l.Frame {
+		return Rect{r.X - frameW, r.Y - frameH, r.W + 2*frameW, r.H + 2*frameH}
+	}
 	if l.Coords {
 		r.X, r.W, r.H = r.X-gutterW, r.W+gutterW, r.H+gutterH
 	}

@@ -273,7 +273,7 @@
     show  get  set  unset  edit  path
 
   key:
-    name  mode  time  color  bot_level  format  rounds  bots  port  autosave  board_theme  pieces  sound  splash  theme  animations  fps  autoupdate  branch
+    name  mode  time  color  bot_level  format  rounds  bots  port  autosave  board_theme  pieces  blocks  sound  splash  theme  animations  fps  autoupdate  branch
 
   Supports --json: one document on stdout (see: tchess schema config).
 

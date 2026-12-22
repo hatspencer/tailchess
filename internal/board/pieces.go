@@ -36,41 +36,37 @@ func letter(p chess.Piece) rune {
 // Sprite is one piece as rows of 2*rows cells, on a plain square of the theme, for a dialog
 // that offers pieces (a promotion). Rows are 8, 6, 5, 4 or 3; another number takes the next
 // smaller drawing. With colour off it is the letter of the piece in the middle of the square.
-func Sprite(p chess.Piece, rows int, theme Theme, dark bool) []string {
-	n := spriteSizes[len(spriteSizes)-1]
+func Sprite(p chess.Piece, rows int, theme Theme, blocks Blocks, dark bool) []string {
+	n := spriteSizes[len(spriteSizes)-1] / cellH
 	for _, size := range spriteSizes {
-		if size <= 2*rows {
-			n = size
+		if size <= cellH*rows {
+			n = size / cellH
 			break
 		}
 	}
 	if !ui.ColorEnabled() {
-		out := make([]string, n/2)
+		out := make([]string, n)
 		for y := range out {
-			out[y] = strings.Repeat(" ", n)
+			out[y] = strings.Repeat(" ", 2*n)
 		}
-		mid := (n/2 - 1) / 2
-		out[mid] = strings.Repeat(" ", (n-1)/2) + string(letter(p)) + strings.Repeat(" ", n-(n-1)/2-1)
+		out[(n-1)/2] = strings.Repeat(" ", n-1) + string(letter(p)) + strings.Repeat(" ", n)
 		return out
 	}
 	q := &shared
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	q.inks.use(ui.Profile())
-	q.clear(n, n/2)
-	l := Layout{SqW: n, SqH: n / 2, Style: Pixel}
-	pal := q.inks.palette(theme, l.look())
+	q.use(2*n, n)
+	l := Layout{SqW: 2 * n, SqH: n, Style: Pixel}
+	pal := q.inks.palette(theme, l.look(q.inks.depth), blocks)
 	c := pal.square[0]
 	if dark {
 		c = pal.square[1]
 	}
-	for i := range q.px {
-		q.px[i] = c
+	if p.Type() > chess.King {
+		p = chess.NoPiece
 	}
-	if p.Type() != chess.NoType && p.Type() <= chess.King {
-		q.piece(l, pal, p, 0, 0)
-	}
-	return q.rows()
+	copy(q.px, q.tile(l, pal, tileKey{c, l.pixels(), 0, p}))
+	return q.rows(setOf(blocks))
 }
 
 // Captured is the pieces of side c that are gone from the board, the queen first: what to show

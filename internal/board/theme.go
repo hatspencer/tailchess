@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"tailchess/internal/chess"
 	"tailchess/internal/kit/ui"
 )
 
@@ -98,7 +99,7 @@ type themeDef struct {
 
 var (
 	ivory = [5]string{"#41301f", "#f7efdd", "#ffffff", "#cfbd9c", "#8a6f4d"}
-	ebony = [5]string{"#120e0c", "#3a312c", "#6d5f55", "#29221e", "#a08c7c"}
+	ebony = [5]string{"#120e0c", "#40352f", "#97867a", "#241d19", "#b5a08e"}
 )
 
 var themeDefs = map[Theme]themeDef{
@@ -112,7 +113,7 @@ var themeDefs = map[Theme]themeDef{
 		light: "#e4e6c3", dark: "#6f9150",
 		last: "#e6dc3e", selected: "#e0a63a", cursor: "#2c86d6", check: "#e0322b", target: "#2f5d3a", won: "#ffd75a",
 		white: [5]string{"#33402a", "#f8f8f0", "#ffffff", "#c6cbb0", "#7b8a68"},
-		black: [5]string{"#0f120d", "#343833", "#69716a", "#232622", "#98a398"},
+		black: [5]string{"#0f120d", "#383d37", "#89938a", "#1f231e", "#a9b5a9"},
 		// Bright green for the last move would drown in green squares.
 		light16: 7, dark16: 2, glyph16: 2, last16: 3,
 	},
@@ -120,7 +121,7 @@ var themeDefs = map[Theme]themeDef{
 		light: "#d3e0ea", dark: "#5f8bb0",
 		last: "#7fd0c4", selected: "#e8b84a", cursor: "#f07b2e", check: "#e0322b", target: "#27506f", won: "#ffd75a",
 		white:   [5]string{"#26394a", "#f8fbfd", "#ffffff", "#b9c8d4", "#6f8799"},
-		black:   [5]string{"#0d1217", "#2f3841", "#637180", "#20272e", "#94a5b5"},
+		black:   [5]string{"#0d1217", "#323c46", "#8293a4", "#1c232a", "#a4b5c5"},
 		light16: 7, dark16: 6, glyph16: 6, last16: 3,
 	},
 	Midnight: {
@@ -135,7 +136,7 @@ var themeDefs = map[Theme]themeDef{
 		light: "#cfcfcf", dark: "#858585",
 		last: "#c9b04a", selected: "#4f86bd", cursor: "#1f6fc0", check: "#d8433c", target: "#444444", won: "#f4e3a1",
 		white:   [5]string{"#2a2a2a", "#fafafa", "#ffffff", "#c0c0c0", "#7d7d7d"},
-		black:   [5]string{"#0a0a0a", "#303030", "#6a6a6a", "#1f1f1f", "#a0a0a0"},
+		black:   [5]string{"#0a0a0a", "#353535", "#8c8c8c", "#1c1c1c", "#b0b0b0"},
 		light16: 7, dark16: 8, glyph16: 6, last16: 3,
 	},
 }
@@ -147,6 +148,74 @@ type palette struct {
 	flash, shadow, label                       col
 	piece                                      [2]inks // by chess.Color
 	confetti                                   []col
+	// frame is the wood around the board and written the coordinates on it. A frame of 0 is none.
+	frame, written col
+
+	flat    bool // no colour lies between two others: one tone for each block
+	blockW  int  // the size of a block of the characters in use, in pixels
+	blockH  int
+	look    look
+	painted map[spriteKey]*picture
+	tiles   map[tileKey][]col
+}
+
+// picture is a piece in the colours of a side: a colour for each pixel, and how much of the pixel
+// it covers, 0 to 1.
+type picture struct {
+	*sprite
+	ink   []col
+	cover []float32
+}
+
+// picture is the piece q on squares of n pixels.
+func (p *palette) picture(q chess.Piece, n int) *picture {
+	key := spriteKey{n: n, piece: q}
+	if v := p.painted[key]; v != nil {
+		return v
+	}
+	v := &picture{sprite: spriteOf(shapeKey{q.Type(), n, p.rim(n), p.flat}), ink: make([]col, n*n), cover: make([]float32, n*n)}
+	ink := &p.piece[q.Color()]
+	for i := range v.part {
+		if p.flat {
+			// A block has one tone, so that a cell never has to choose between its pixels.
+			x, y := i%n, i/n
+			if t := v.flat(x-x%p.blockW, y-y%p.blockH, p.blockW, p.blockH); t != toneNone {
+				v.ink[i], v.cover[i] = ink[t], 1
+			}
+			continue
+		}
+		v.cover[i] = 1 - v.part[i][toneNone]
+		if v.cover[i] < 1.0/256 {
+			v.cover[i] = 0
+			continue
+		}
+		var r, g, b float32
+		for t := toneOutline; t < tones; t++ {
+			w := v.part[i][t] / v.cover[i]
+			c := ink[t]
+			r += w * float32(c>>16&255)
+			g += w * float32(c>>8&255)
+			b += w * float32(c&255)
+		}
+		v.ink[i] = isRGB | col(r+0.5)<<16 | col(g+0.5)<<8 | col(b+0.5)
+		if n < 16 {
+			// So few pixels hold no soft edge: it would be wider than what it goes around.
+			v.cover[i] = min(1, max(0, 2.2*v.cover[i]-0.6))
+		}
+	}
+	p.painted[key] = v
+	return v
+}
+
+// rim is how wide the outline of a piece is, in pixels.
+func (p *palette) rim(n int) float64 {
+	switch {
+	case p.look == silhouette:
+		return 0
+	case p.flat:
+		return 1
+	}
+	return max(0.85, 0.2+float64(n)/29)
 }
 
 // look is what the pieces on a board are, which decides how far its squares have to give way.
@@ -154,24 +223,28 @@ type look uint8
 
 const (
 	outlined   look = iota // sprites with a rim of their own: the squares as the theme has them
-	silhouette             // the small sprites
+	silhouette             // the small sprites of a palette
 	characters             // glyphs and letters
 )
 
-func (l Layout) look() look {
+// look takes the depth of the colours too: with smooth edges a rim holds at each size, and in the
+// flat colours of a palette it would leave nothing of the body of a small piece.
+func (l Layout) look(depth colorprofile.Profile) look {
 	switch {
 	case l.Style != Pixel:
 		return characters
-	case l.SqW < outlineFrom:
+	case l.SqH < 6 && depth < colorprofile.TrueColor:
 		return silhouette
 	}
 	return outlined
 }
 
 type paletteKey struct {
-	theme Theme
-	look  look
-	depth colorprofile.Profile
+	theme  Theme
+	look   look
+	depth  colorprofile.Profile
+	blockW int
+	blockH int
 }
 
 // palette brings the theme to a colour depth: sixteen named colours, or computed ones.
@@ -185,6 +258,7 @@ func (d themeDef) palette(depth colorprofile.Profile, lk look) *palette {
 		check: hexCol(d.check), target: hexCol(d.target), won: hexCol(d.won),
 		flash: hexCol("#fffdf0"), shadow: hexCol("#000000"),
 		label: withLuminance(d.dark, 0.2),
+		frame: hexCol(ui.Mix(d.dark, "#000000", 0.62)), written: hexCol(ui.Mix(d.light, d.dark, 0.25)),
 	}
 	for i, side := range [2][5]string{d.white, d.black} {
 		p.piece[i] = inks{0, hexCol(side[0]), hexCol(side[1]), hexCol(side[2]), hexCol(side[3]), hexCol(side[4])}
@@ -192,12 +266,22 @@ func (d themeDef) palette(depth colorprofile.Profile, lk look) *palette {
 	for _, h := range []string{"#ffd75a", "#ff8a5c", "#7fd8be", "#8fb8ff", "#f3a6d0", "#fff6dc"} {
 		p.confetti = append(p.confetti, hexCol(h))
 	}
+	if depth < colorprofile.TrueColor {
+		// The dark side of a white piece is close to a light square, and here no blend leads to it. The same
+		// goes for the light on a black piece.
+		f := 0.5
+		if lk == silhouette {
+			f = 0.25
+		}
+		p.piece[0][toneShade] = mix(p.piece[0][toneBody], p.piece[0][toneShade], f)
+		p.piece[1][toneLight] = mix(p.piece[1][toneBody], p.piece[1][toneLight], f)
+	}
 	if lk == silhouette {
 		// Without a rim the body alone has to stand out: a white one on the light squares, a
 		// black one on the dark squares.
 		p.square[0] = withLuminance(d.light, min(0.42, max(0.27, ui.Luminance(d.light))))
 		p.square[1] = withLuminance(d.dark, max(0.1, ui.Luminance(d.dark)))
-		p.piece[0][toneBody], p.piece[0][toneShade] = hexCol("#ffffff"), hexCol(ui.Mix(d.white[1], d.white[3], 0.5))
+		p.piece[0][toneBody], p.piece[0][toneShade] = hexCol("#ffffff"), hexCol(ui.Mix(d.white[1], d.white[3], 0.25))
 		p.piece[1][toneBody], p.piece[1][toneShade] = hexCol("#1b1715"), hexCol("#0a0807")
 	}
 	if lk == characters {
@@ -235,6 +319,7 @@ func (d themeDef) palette16(lk look) *palette {
 	if lk != outlined {
 		p.square = [2]col{ix(d.glyph16), ix(8)}
 		p.target = ix(11)
+		p.piece[1][toneLight] = ix(0) // bright black is a square now
 	}
 	return p
 }
@@ -280,14 +365,18 @@ func (k *inkwell) use(depth colorprofile.Profile) {
 	k.near, k.fg, k.bg = map[col]col{}, map[col]string{}, map[col]string{}
 }
 
-func (k *inkwell) palette(t Theme, lk look) *palette {
+func (k *inkwell) palette(t Theme, lk look, b Blocks) *palette {
+	w, h := setOf(b).block()
 	if _, ok := themeDefs[t]; !ok {
 		t = Classic
 	}
-	key := paletteKey{t, lk, k.depth}
+	key := paletteKey{t, lk, k.depth, w, h}
 	p := k.palettes[key]
 	if p == nil {
 		p = themeDefs[t].palette(k.depth, lk)
+		p.blockW, p.blockH = w, h
+		p.look, p.flat = lk, k.depth < colorprofile.TrueColor
+		p.painted, p.tiles = map[spriteKey]*picture{}, map[tileKey][]col{}
 		k.palettes[key] = p
 	}
 	return p

@@ -98,6 +98,10 @@ func planFor(w, h int, style board.Style) plan {
 		if n == 1 {
 			gap, least = 2, panelTiny
 		}
+		// The frame of the board takes only room that nothing else needs.
+		if fw, fh := board.FrameSize(n); fw+gap+panelMin <= w && fh <= room && board.Fit(fw, fh, style, true).Frame {
+			bw, bh = fw, fh
+		}
 		side := min(w-bw-gap, panelMax)
 		if side == w-bw-gap && side > least {
 			side-- // a column of air at the edge

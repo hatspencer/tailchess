@@ -106,7 +106,7 @@ func TestFrameIsExactlyTheArea(t *testing.T) {
 					s.Style, s.Theme = Style(style), Theme(theme)
 					for w := 0; w <= 140; w += 1 + w/6 {
 						for h := 0; h <= 70; h += 1 + h/4 {
-							s.Flip, s.Coordinates = w&1 == 0, h&1 == 0
+							s.Flip, s.Coordinates, s.Blocks = w&1 == 0, h&1 == 0, Blocks(BlockSets()[(w+h)%3])
 							checkFrame(t, fmt.Sprint(style, theme, w, "x", h), Render(s, w, h), w, h)
 						}
 					}
@@ -452,7 +452,7 @@ func TestSquaresAndPiecesStayApartInEveryTheme(t *testing.T) {
 		k.use(ui.Profile())
 		for _, theme := range Themes() {
 			for _, lk := range []look{outlined, silhouette, characters} {
-				p := k.palette(Theme(theme), lk)
+				p := k.palette(Theme(theme), lk, Quadrant)
 				what := fmt.Sprint(depth, " ", theme, " ", lk)
 				if k.nearest(p.square[0]) == k.nearest(p.square[1]) {
 					t.Errorf("%s: the squares have one colour", what)
@@ -489,35 +489,54 @@ func TestSquaresAndPiecesStayApartInEveryTheme(t *testing.T) {
 	}
 }
 
+// Each piece is a drawing of its own at each size, as shares of tones that add up, and it stays
+// inside its square.
 func TestSpritesAreDrawings(t *testing.T) {
 	for _, n := range spriteSizes {
-		for a := chess.Pawn; a <= chess.King; a++ {
-			sa := sprites[n][a]
-			if sa == nil {
-				t.Fatalf("no %v at %d", a.Letter(), n)
-			}
-			for i := range n {
-				if sa.at(i, 0)|sa.at(i, n-1)|sa.at(0, i)|sa.at(n-1, i) != toneNone {
-					t.Errorf("%d: %s touches the edge of its square", n, a.Letter())
-					break
-				}
-			}
-			for b := a + 1; b <= chess.King; b++ {
-				diff := 0
-				for i, tn := range sprites[n][b].px {
-					if tn != sa.px[i] {
-						diff++
+		for _, rim := range []float64{0, 1} {
+			for a := chess.Pawn; a <= chess.King; a++ {
+				sa := spriteOf(shapeKey{a, n, rim, rim == 0})
+				area := 0
+				for i, p := range sa.part {
+					sum := float32(0)
+					for _, v := range p {
+						if v < -0.001 {
+							t.Fatalf("%d: %s has less than nothing of a tone in pixel %d: %v", n, a.Letter(), i, p)
+						}
+						sum += v
+					}
+					if sum < 0.999 || sum > 1.001 {
+						t.Fatalf("%d: the tones of %s add up to %v in pixel %d", n, a.Letter(), sum, i)
+					}
+					if rim == 0 && p[toneOutline] > 0 {
+						t.Fatalf("%d: %s has an outline", n, a.Letter())
+					}
+					if x, y := i%n, i/n; p[toneNone] < 0.5 {
+						area++
+						// Only the rim may reach the edge.
+						if rim == 0 && (x == 0 || y == 0 || x == n-1) {
+							t.Errorf("%d: %s touches the edge of its square", n, a.Letter())
+						}
 					}
 				}
-				if diff < n*3/4 {
-					t.Errorf("%d: %s and %s differ in %d pixels", n, a.Letter(), b.Letter(), diff)
+				if area < n*n/5 || area > n*n*4/5 {
+					t.Errorf("%d: %s covers %d pixels", n, a.Letter(), area)
+				}
+				for b := a + 1; b <= chess.King; b++ {
+					diff := float32(0)
+					for i, p := range spriteOf(shapeKey{b, n, rim, rim == 0}).part {
+						diff += max(p[toneNone]-sa.part[i][toneNone], sa.part[i][toneNone]-p[toneNone])
+					}
+					if diff < float32(n*n)/20 {
+						t.Errorf("%d: %s and %s differ in %v pixels", n, a.Letter(), b.Letter(), diff)
+					}
 				}
 			}
 		}
 		colour(t, "truecolor")
-		checkFrame(t, "sprite", Sprite(chess.NewPiece(chess.White, chess.Queen), n/2, Classic, true), n, n/2)
+		checkFrame(t, "sprite", Sprite(chess.NewPiece(chess.White, chess.Queen), n/4, Classic, Quadrant, true), n/2, n/4)
 		colour(t, "none")
-		checkFrame(t, "letter", Sprite(chess.NewPiece(chess.White, chess.Queen), n/2, Classic, true), n, n/2)
+		checkFrame(t, "letter", Sprite(chess.NewPiece(chess.White, chess.Queen), n/4, Classic, Quadrant, true), n/2, n/4)
 	}
 }
 
@@ -531,8 +550,8 @@ func TestCharacterIsInTheMiddleOfItsSquare(t *testing.T) {
 	l := s.Layout(w, h)
 	for _, name := range []string{"a8", "h1", "e4"} {
 		r := l.Rect(sq(name))
-		x, y := r.X+1, 2*r.Y-1
-		at := func(dx, dy int) col { return shared.px[(y+dy)*w+x+dx] }
+		x, y := cellW*(r.X+1), cellH*r.Y-cellH/2
+		at := func(dx, dy int) col { return shared.px[(y+dy*cellH/2)*cellW*w+x+dx*cellW] }
 		if at(0, 1) != at(0, 2) || at(1, 1) != at(0, 1) || at(0, 0) != at(0, 3) {
 			t.Errorf("the square %s is not even around its character", name)
 		}
@@ -543,7 +562,7 @@ func TestCharacterIsInTheMiddleOfItsSquare(t *testing.T) {
 	// Without a row above the board, the cursor on the top row fills its square.
 	s.Cursor = sq("a8")
 	Render(s, 34, 17)
-	if x := s.Layout(34, 17).X; shared.px[x] != shared.px[x+1] || shared.px[x] == shared.px[x+8] {
+	if x := cellW * s.Layout(34, 17).X; shared.px[x] != shared.px[x+1] || shared.px[x] == shared.px[x+8*cellW] {
 		t.Error("the cursor does not fill a8")
 	}
 }
@@ -564,21 +583,105 @@ func TestCapturedAndGlyph(t *testing.T) {
 	}
 }
 
-// TestDumpSprites prints the drawings: go test -run TestDumpSprites -v.
-func TestDumpSprites(t *testing.T) {
-	if !testing.Verbose() {
-		t.Skip("only with -v")
-	}
-	for _, n := range spriteSizes {
-		for y := range n {
-			var b strings.Builder
-			for p := chess.Pawn; p <= chess.King; p++ {
-				for x := range n {
-					b.WriteByte(" o#+-x"[sprites[n][p].at(x, y)])
-				}
-				b.WriteString("  ")
+// The frame takes the room around the squares and their coordinates, and no size of a square
+// changes for it.
+func TestFrameGoesAroundTheBoard(t *testing.T) {
+	colour(t, "truecolor")
+	for _, n := range []int{8, 6, 5, 4, 3} {
+		w, h := FrameSize(n)
+		l := Fit(w, h, Auto, true)
+		if !l.Frame || !l.Coords || l.SqH != n || l.Bounds() != (Rect{0, 0, w, h}) {
+			t.Errorf("%dx%d: %+v", w, h, l)
+		}
+		if l := Fit(w-1, h, Auto, true); l.Frame {
+			t.Errorf("%dx%d has a frame", w-1, h)
+		}
+		if l := Fit(w, h-1, Auto, true); l.Frame {
+			t.Errorf("%dx%d has a frame", w, h-1)
+		}
+		s := NewScene(fen(startFEN))
+		Render(s, w+4, h+2)
+		wide := cellW * (w + 4)
+		at := func(x, y int) col { return shared.px[y*wide+x] }
+		b := s.Layout(w+4, h+2).Bounds()
+		x0, y0, x1, y1 := cellW*b.X, cellH*b.Y, cellW*(b.X+b.W)-1, cellH*(b.Y+b.H)-1
+		for _, c := range [][4]int{{x0, y0, x0 - 1, y0}, {x1, y0, x1 + 1, y0}, {x0, y1, x0, y1 + 1}, {x1, y1, x1 + 1, y1}} {
+			if at(c[0], c[1]) == 0 || at(c[2], c[3]) != 0 {
+				t.Errorf("%d: the frame does not end at %d, %d", n, c[0], c[1])
 			}
-			t.Log(b.String())
+		}
+	}
+	if w, h := FrameSize(2); Fit(w, h, Auto, true).Frame {
+		t.Error("a board of characters has a frame")
+	}
+}
+
+// With a palette no colour lies between two others, so a frame has only colours of the theme:
+// no blend at an edge, no grain and no shadow.
+func TestAPaletteGetsFlatColours(t *testing.T) {
+	for _, depth := range []string{"256", "16"} {
+		for _, theme := range Themes() {
+			colour(t, depth)
+			s := NewScene(fen(startFEN))
+			s.Theme = Theme(theme)
+			for _, n := range []int{8, 6, 5, 4, 3} {
+				w, h := FrameSize(n)
+				rows := Render(s, w, h)
+				seen := map[col]bool{}
+				for _, row := range rows {
+					for _, c := range cells(row, w) {
+						seen[toCol(c.Style.Bg)], seen[toCol(c.Style.Fg)] = true, true
+					}
+				}
+				// Two squares, the tones of two sides, the frame with its two lines, the
+				// coordinates and none.
+				if len(seen) > 2+10+3+1+1 {
+					t.Errorf("%s %s: %d colours at %d rows", depth, theme, len(seen), n)
+				}
+			}
+		}
+	}
+}
+
+// Each setting of the blocks gives a picture of its own, and an unknown name the default one.
+func TestBlocksChangeThePicture(t *testing.T) {
+	colour(t, "truecolor")
+	s := NewScene(fen(startFEN))
+	seen := map[string]string{}
+	for _, b := range BlockSets() {
+		s.Blocks = Blocks(b)
+		frame := strings.Join(Render(s, 82, 41), "\n")
+		if other, ok := seen[frame]; ok {
+			t.Errorf("%s and %s draw the same", b, other)
+		}
+		seen[frame] = b
+	}
+	s.Blocks = "no such blocks"
+	if got := seen[strings.Join(Render(s, 82, 41), "\n")]; got != string(Quadrant) {
+		t.Errorf("an unknown name draws as %q", got)
+	}
+}
+
+// BenchmarkFirstFrame is a frame of which no row was drawn before, and BenchmarkRasterise the
+// work that the first frame of a size does once.
+func BenchmarkFirstFrame(b *testing.B) {
+	for _, blocks := range BlockSets() {
+		b.Run(blocks, func(b *testing.B) {
+			colour(b, "truecolor")
+			s := NewScene(fen(startFEN))
+			s.Blocks = Blocks(blocks)
+			for b.Loop() {
+				shared.last = drawn{}
+				Render(s, 132, 66)
+			}
+		})
+	}
+}
+
+func BenchmarkRasterise(b *testing.B) {
+	for b.Loop() {
+		for t := chess.Pawn; t <= chess.King; t++ {
+			rasterise(shapeKey{t: t, n: 32, rim: 1})
 		}
 	}
 }

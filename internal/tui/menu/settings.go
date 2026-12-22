@@ -89,6 +89,7 @@ func (m *Model) settings() []setting {
 			{"name", "name", "what the opponent sees; empty follows tailscale"},
 			{"board_theme", "board", "the colours of the board"},
 			{"pieces", "pieces", "how the pieces are drawn; auto takes what fits the terminal"},
+			{"blocks", "blocks", "octant is the finest, for a terminal that has it; half is the coarsest"},
 			{"sound", "sound", "ring the terminal bell when the opponent moves"},
 			{"animations", "animations", "the splash, gliding pieces, captures, spinners"},
 			{"fps", "frame rate", "frames each second while pieces move; auto follows the terminal"},

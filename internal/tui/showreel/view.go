@@ -38,6 +38,7 @@ type picture struct {
 	snap    *match.Snapshot
 	theme   board.Theme
 	style   board.Style
+	blocks  board.Blocks
 	still   bool // no animation: each shot is one picture
 }
 
@@ -46,7 +47,7 @@ type picture struct {
 func (p *picture) scene(s shot, at time.Duration) board.Scene {
 	pos := p.game.PositionAt(s.ply)
 	sc := board.NewScene(pos.Board)
-	sc.Theme, sc.Style, sc.Now, sc.Still = p.theme, p.style, at, p.still
+	sc.Theme, sc.Style, sc.Blocks, sc.Now, sc.Still = p.theme, p.style, p.blocks, at, p.still
 	moves := p.game.Moves()
 	if s.ply > 0 {
 		sc.LastMove = &moves[s.ply-1]
@@ -286,6 +287,10 @@ func placeFor(w, h int, style board.Style) (place, bool) {
 			}
 			if l := board.Fit(bw, bh, style, true); l.TooSmall || l.SqH != n {
 				continue
+			}
+			// The frame of the board takes only room that nothing else needs.
+			if fw, fh := board.FrameSize(n); fw+gap+1+sideMin <= w && fh <= room && board.Fit(fw, fh, style, true).Frame {
+				bw, bh = fw, fh
 			}
 			if side := min(w-bw-gap-1, sideMax); side >= sideMin {
 				x := (w - bw - gap - side) / 2
