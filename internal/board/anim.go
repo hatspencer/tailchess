@@ -31,8 +31,8 @@ type CaptureAnim struct {
 	At    chess.Square
 	// From is where the blow comes from, so the pieces fly on in its direction.
 	// chess.NoSquare scatters them evenly.
-	From  chess.Square
-	Start time.Duration
+	From       chess.Square
+	Start, Dur time.Duration
 }
 
 // PromoteAnim turns the pawn on At into To in a flash.
@@ -50,12 +50,32 @@ type OverAnim struct {
 	Start time.Duration
 }
 
+// Tempo scales the time of an animation: 1 is the full time and 0.5 is half of it. A fast game
+// has a small tempo. The zero value is the full time.
+type Tempo float64
+
+// of is d at this tempo.
+func (t Tempo) of(d time.Duration) time.Duration {
+	if t <= 0 || t >= 1 {
+		return d
+	}
+	return time.Duration(float64(d) * float64(t))
+}
+
+// The times at the full tempo. No player waits for an animation, and thus all of them are short.
+// The end of a game is longer: nobody has a clock then.
 const (
-	captureTime  = 700 * time.Millisecond
-	flashTime    = 140 * time.Millisecond
-	promoteTime  = 420 * time.Millisecond
-	toppleTime   = 750 * time.Millisecond
-	confettiTime = 2500 * time.Millisecond
+	moveTime     = 90 * time.Millisecond
+	moveStep     = 10 * time.Millisecond // more for each square of the way
+	captureTime  = 320 * time.Millisecond
+	promoteTime  = 200 * time.Millisecond
+	toppleTime   = 450 * time.Millisecond
+	confettiTime = 1800 * time.Millisecond
+	// shardSpan is the flight of the shards of a capture on their own clock. A shorter capture
+	// shows the same flight faster.
+	shardSpan = 500 * time.Millisecond
+	// flashPart is the part of a capture in which its square flashes.
+	flashPart = 0.3
 	// impact is where in the glide of a piece the captured one breaks: just before the piece
 	// stands on the square, when the two already overlap.
 	impact = 0.8
@@ -65,7 +85,7 @@ const (
 func (a MoveAnim) End() time.Duration { return a.Start + a.Dur }
 
 // End implements Anim.
-func (a CaptureAnim) End() time.Duration { return a.Start + captureTime }
+func (a CaptureAnim) End() time.Duration { return a.Start + a.Dur }
 
 // End implements Anim.
 func (a PromoteAnim) End() time.Duration { return a.Start + a.Dur }
@@ -115,10 +135,10 @@ func Then(old, next []Anim, now time.Duration) []Anim {
 	return append(out, next...)
 }
 
-// moveTime is longer for a longer way, but not in proportion: a rook across the board should
+// glideTime is longer for a longer way, but not in proportion: a rook across the board should
 // not keep a bullet player waiting.
-func moveTime(from, to chess.Square) time.Duration {
-	return 190*time.Millisecond + 22*time.Millisecond*time.Duration(distance(from, to))
+func glideTime(from, to chess.Square, tempo Tempo) time.Duration {
+	return tempo.of(moveTime + moveStep*time.Duration(distance(from, to)))
 }
 
 // distance is in king's moves.
@@ -130,12 +150,12 @@ func abs(n int) int { return max(n, -n) }
 
 // Animate derives the animations of a move from the boards before and after it: the glide, the
 // rook of a castling, the captured piece (an en passant pawn does not stand on m.To) and the
-// promotion. It is nil when prev has no piece on m.From.
-func Animate(prev, next [64]chess.Piece, m chess.Move, now time.Duration) []Anim {
+// promotion. It is nil when prev has no piece on m.From. The tempo scales each time.
+func Animate(prev, next [64]chess.Piece, m chess.Move, now time.Duration, tempo Tempo) []Anim {
 	if m.From >= chess.NoSquare || m.To >= chess.NoSquare || prev[m.From] == chess.NoPiece {
 		return nil
 	}
-	p, dur := prev[m.From], moveTime(m.From, m.To)
+	p, dur := prev[m.From], glideTime(m.From, m.To, tempo)
 	out := []Anim{MoveAnim{Piece: p, From: m.From, To: m.To, Start: now, Dur: dur}}
 	if from, to, ok := castlingRook(p, m); ok && prev[from] == chess.NewPiece(p.Color(), chess.Rook) {
 		// The rook sets off a little later, as a hand would do it.
@@ -147,21 +167,21 @@ func Animate(prev, next [64]chess.Piece, m chess.Move, now time.Duration) []Anim
 	}
 	if v := prev[taken]; v != chess.NoPiece && v.Color() != p.Color() {
 		hit := now + time.Duration(impact*float64(dur))
-		out = append(out, CaptureAnim{Piece: v, At: taken, From: m.From, Start: hit})
+		out = append(out, CaptureAnim{Piece: v, At: taken, From: m.From, Start: hit, Dur: tempo.of(captureTime)})
 	}
 	if q := next[m.To]; p.Type() == chess.Pawn && q != chess.NoPiece && q.Type() != chess.Pawn {
-		out = append(out, PromoteAnim{From: p, To: q, At: m.To, Start: now + dur, Dur: promoteTime})
+		out = append(out, PromoteAnim{From: p, To: q, At: m.To, Start: now + dur, Dur: tempo.of(promoteTime)})
 	}
 	return out
 }
 
 // AnimateBack is Animate for a move that is taken back: prev has the move on the board, next
 // does not. The pieces glide home; a captured one is simply there again.
-func AnimateBack(prev, next [64]chess.Piece, m chess.Move, now time.Duration) []Anim {
+func AnimateBack(prev, next [64]chess.Piece, m chess.Move, now time.Duration, tempo Tempo) []Anim {
 	if m.From >= chess.NoSquare || m.To >= chess.NoSquare || next[m.From] == chess.NoPiece {
 		return nil
 	}
-	p, dur := next[m.From], moveTime(m.From, m.To)
+	p, dur := next[m.From], glideTime(m.From, m.To, tempo)
 	out := []Anim{MoveAnim{Piece: p, From: m.To, To: m.From, Start: now, Dur: dur}}
 	if from, to, ok := castlingRook(p, m); ok && prev[to] == chess.NewPiece(p.Color(), chess.Rook) {
 		out = append(out, MoveAnim{Piece: prev[to], From: to, To: from, Start: now, Dur: dur})
@@ -205,8 +225,10 @@ func span(now, start, dur time.Duration) float64 {
 }
 
 func (a MoveAnim) flight(now time.Duration) flight {
-	t := span(now, a.Start, a.Dur)
-	e := fx.EaseInOut(t)
+	// The piece sets off at full speed and slows down only a little: the eye sees the move in
+	// the first frame.
+	u := 1 - span(now, a.Start, a.Dur)
+	e := 1 - u*u
 	lift := 0.1
 	if a.Piece.Type() == chess.Knight {
 		// It jumps, so it is seen to jump.
@@ -239,7 +261,7 @@ type mote struct {
 // piece, -0.5 to 0.5; dx, dy the direction of the blow, y down.
 func shard(seed uint64, ox, oy, dx, dy, t float64) mote {
 	r1, r2, r3 := fx.HashFrac(seed, 1), fx.HashFrac(seed, 2), fx.HashFrac(seed, 3)
-	sec := t * captureTime.Seconds()
+	sec := t * shardSpan.Seconds()
 	// Out from the middle, along with the blow, up a little, then gravity.
 	speed := 1.2 + 2.6*r1
 	vx := ox*2*speed + (r2-0.5)*1.4 + dx*(0.6+1.2*r3)

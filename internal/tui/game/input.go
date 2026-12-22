@@ -448,9 +448,9 @@ func (m *Model) stepTo(ply int) {
 	a, b := m.position().Board, m.game.PositionAt(ply).Board
 	switch ply - from {
 	case 1:
-		m.anims = board.Then(m.anims, board.Animate(a, b, moves[from], now), now)
+		m.anims = board.Then(m.anims, board.Animate(a, b, moves[from], m.animStart(), m.tempo()), now)
 	case -1:
-		m.anims = board.Then(nil, board.AnimateBack(a, b, moves[ply], now), now)
+		m.anims = board.Then(nil, board.AnimateBack(a, b, moves[ply], m.animStart(), m.tempo()), now)
 	default:
 		m.anims = nil
 	}
@@ -522,11 +522,11 @@ func (m *Model) play(mv chess.Move, dragged bool) tea.Cmd {
 	}
 	pos, now := m.game.Position(), m.elapsed()
 	next := pos.Make(mv)
-	anims := board.Animate(pos.Board, next.Board, mv, now)
+	anims := board.Animate(pos.Board, next.Board, mv, m.animStart(), m.tempo())
 	if dragged && len(anims) > 0 {
 		// The hand has carried the piece there already.
-		glide := anims[0].End() - now
-		anims = board.Animate(pos.Board, next.Board, mv, now-glide)
+		glide := anims[0].End() - m.animStart()
+		anims = board.Animate(pos.Board, next.Board, mv, now-glide, m.tempo())
 	}
 	m.anims = board.Then(m.anims, anims, now)
 	m.letGo()

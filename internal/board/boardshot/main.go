@@ -69,7 +69,7 @@ func scenes(name string) board.Scene {
 	play := func(before, after string, m chess.Move) board.Scene {
 		s := board.NewScene(fen(after))
 		s.LastMove = &m
-		s.Anims = board.Animate(fen(before), fen(after), m, 0)
+		s.Anims = board.Animate(fen(before), fen(after), m, 0, 1)
 		return s
 	}
 	switch name {

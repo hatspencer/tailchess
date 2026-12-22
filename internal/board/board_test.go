@@ -64,7 +64,7 @@ func mv(s string) chess.Move { return chess.Move{From: sq(s[:2]), To: sq(s[2:])}
 
 const startFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
 
-// busy is a scene with every mark and every animation in it, 300 ms in.
+// busy is a scene with every mark and every animation in it, 150 ms in.
 func busy() Scene {
 	before := fen("r2qk3/pP6/8/3p4/8/8/8/R3K2R")
 	after := fen("Q2qk3/p7/8/3p4/8/8/8/R3K2R")
@@ -73,8 +73,8 @@ func busy() Scene {
 	s.LastMove, s.Cursor, s.Selected, s.Check, s.Mate = &m, sq("a1"), sq("e1"), sq("e8"), sq("e8")
 	s.Won = true
 	s.Targets = []Target{{Square: sq("d5"), Capture: true}, {Square: sq("h8")}}
-	s.Anims = append(Animate(before, after, m, 0), Celebrate(after, chess.White, 0))
-	s.Now = 300 * time.Millisecond
+	s.Anims = append(Animate(before, after, m, 0, 1), Celebrate(after, chess.White, 0))
+	s.Now = 150 * time.Millisecond
 	return s
 }
 
@@ -236,7 +236,7 @@ func TestFrameIsAFunctionOfTheClock(t *testing.T) {
 		s := busy()
 		seen := map[string]bool{}
 		for ms := range 30 {
-			s.Now = time.Duration(ms*100) * time.Millisecond
+			s.Now = time.Duration(ms*50) * time.Millisecond
 			a := Render(s, 82, 41)
 			other := NewScene(fen(startFEN))
 			Render(other, 60, 30) // what was drawn between must not matter
@@ -246,7 +246,7 @@ func TestFrameIsAFunctionOfTheClock(t *testing.T) {
 			seen[strings.Join(a, "\n")] = true
 		}
 		if len(seen) < 15 {
-			t.Errorf("%s: only %d different frames in three seconds", depth, len(seen))
+			t.Errorf("%s: only %d different frames in 1.5 s", depth, len(seen))
 		}
 	}
 }
@@ -258,13 +258,13 @@ func TestAnimationsEndInTheStillBoard(t *testing.T) {
 		if !Active(s.Anims, 0) || !s.Moving() {
 			t.Fatal("nothing moves at the start")
 		}
-		s.Now = 2499 * time.Millisecond
+		s.Now = 1799 * time.Millisecond
 		if !Active(s.Anims, s.Now) {
 			t.Fatal("the confetti ended early")
 		}
-		s.Now = 2500 * time.Millisecond
+		s.Now = 1800 * time.Millisecond
 		if Active(s.Anims, s.Now) || s.Moving() || Prune(s.Anims, s.Now) != nil {
-			t.Fatal("something still runs after 2.5 s")
+			t.Fatal("something still runs after 1.8 s")
 		}
 		ended := Render(s, 82, 41)
 		s.Anims = nil
@@ -336,7 +336,7 @@ func TestAnimate(t *testing.T) {
 			var moves []string
 			captured, at, promotes := chess.NoPiece, "", false
 			before := fen(c.before)
-			for _, a := range Animate(before, fen(c.after), c.m, now) {
+			for _, a := range Animate(before, fen(c.after), c.m, now, 1) {
 				if a.End() <= now || a.End() > now+2*time.Second {
 					t.Errorf("%T ends at %v", a, a.End())
 				}
@@ -361,7 +361,7 @@ func TestAnimate(t *testing.T) {
 			}
 			// While the piece is in the air the board shows what was there before.
 			s := NewScene(fen(c.after))
-			s.Anims, s.Now, s.Coordinates = Animate(before, fen(c.after), c.m, 0), 0, false
+			s.Anims, s.Now, s.Coordinates = Animate(before, fen(c.after), c.m, 0, 1), 0, false
 			was := NewScene(before)
 			was.Coordinates = false
 			if got, want := frameText(s, 32, 16), frameText(was, 32, 16); got != want {
@@ -375,7 +375,7 @@ func TestAnimateBackBeginsAndEndsOnTheBoards(t *testing.T) {
 	colour(t, "none")
 	with, without := fen("4k3/8/8/8/8/8/8/R4RK1"), fen("4k3/8/8/8/8/8/8/R3K2R")
 	s := NewScene(without)
-	s.Anims = AnimateBack(with, without, mv("e1g1"), 0)
+	s.Anims = AnimateBack(with, without, mv("e1g1"), 0, 1)
 	if got, want := frameText(s, 34, 17), frameText(NewScene(with), 34, 17); got != want {
 		t.Errorf("starts with\n%s", got)
 	}
@@ -386,13 +386,62 @@ func TestAnimateBackBeginsAndEndsOnTheBoards(t *testing.T) {
 }
 
 func TestThenKeepsOnlyParticles(t *testing.T) {
-	old := Animate(fen("4k3/8/8/3p4/4P3/8/8/4K3"), fen("4k3/8/8/3P4/8/8/8/4K3"), mv("e4d5"), 0)
+	old := Animate(fen("4k3/8/8/3p4/4P3/8/8/4K3"), fen("4k3/8/8/3P4/8/8/8/4K3"), mv("e4d5"), 0, 1)
 	next := []Anim{MoveAnim{Start: time.Second, Dur: time.Second}}
 	if got := Then(old, next, 0); len(got) != 1 {
 		t.Errorf("a capture that has not begun is kept: %v", got)
 	}
-	if got := Then(old, next, 300*time.Millisecond); len(got) != 2 {
+	if got := Then(old, next, 150*time.Millisecond); len(got) != 2 {
 		t.Errorf("the particles in the air are dropped: %v", got)
+	}
+}
+
+// No player waits for an animation: a move is short at the full tempo, and a smaller tempo
+// makes each part of it shorter by that factor.
+func TestAnimationsAreShortAndFollowTheTempo(t *testing.T) {
+	promo := mv("e7d8")
+	promo.Promo = chess.Queen
+	before, after := fen("3nk3/4P3/8/8/8/8/8/4K3"), fen("3Qk3/8/8/8/8/8/8/4K3")
+	full := Animate(before, after, promo, 0, 1)
+	for _, a := range full {
+		limit := 500 * time.Millisecond
+		if _, ok := a.(MoveAnim); ok {
+			limit = 160 * time.Millisecond
+		}
+		if a.End() > limit {
+			t.Errorf("%T ends at %v, the limit is %v", a, a.End(), limit)
+		}
+	}
+	for _, m := range []string{"a1a2", "a1h8", "a1h1", "b1c3"} {
+		a := Animate(fen("4k3/8/8/8/8/8/8/QN2K3"), fen("4k3/8/8/8/8/8/8/4K3"), mv(m), 0, 1)
+		if d := a[0].End(); d < 100*time.Millisecond || d > 160*time.Millisecond {
+			t.Errorf("%s glides for %v", m, d)
+		}
+	}
+	const now = time.Second
+	half, zero := Animate(before, after, promo, now, 0.5), Animate(before, after, promo, now, 0)
+	for i, a := range Animate(before, after, promo, now, 1) {
+		if got, want := half[i].End()-now, (a.End()-now)/2; got != want {
+			t.Errorf("%T at half the tempo ends after %v, want %v", a, got, want)
+		}
+		if zero[i] != a {
+			t.Errorf("%T at the zero tempo is %+v, want the full time %+v", a, zero[i], a)
+		}
+	}
+	// The piece is on its way in the first frame: no slow start.
+	g := full[0].(MoveAnim)
+	if f := g.flight(g.Dur / 4); f.y-6 < 0.4 {
+		t.Errorf("after a quarter of the glide the pawn is %.2f of the way", f.y-6)
+	}
+	s := NewScene(fen(startFEN))
+	s.Selected, s.Targets = sq("e2"), []Target{{Square: sq("e3")}, {Square: sq("e4")}}
+	s.Now = 130 * time.Millisecond
+	if s.Moving() {
+		t.Error("the targets still pop in after 130 ms")
+	}
+	s.Now, s.Tempo = 40*time.Millisecond, 0.25
+	if s.Moving() {
+		t.Error("the targets of a quarter tempo still pop in after 40 ms")
 	}
 }
 

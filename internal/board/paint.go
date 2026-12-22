@@ -383,7 +383,7 @@ func (p *painter) shatter(l Layout, pal *palette, a CaptureAnim, now time.Durati
 	if l.Flip {
 		dx, dy = -dx, -dy
 	}
-	t := span(now, a.Start, captureTime)
+	t := span(now, a.Start, a.Dur)
 	for i, tn := range sp.px {
 		if tn == toneNone || (l.SqW < 6 && i%3 != 0) {
 			continue

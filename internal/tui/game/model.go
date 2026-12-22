@@ -20,7 +20,7 @@ const (
 	tenthsBelow = 20 * time.Second
 	urgentBelow = 10 * time.Second
 	toastTime   = 4 * time.Second
-	flashTime   = 900 * time.Millisecond
+	flashTime   = 600 * time.Millisecond
 	// typeWait is how long the first letter of a move that is also a key waits for the rest.
 	typeWait  = 600 * time.Millisecond
 	partyTime = 6 * time.Second
@@ -412,7 +412,7 @@ func (m *Model) moved(was, g *chess.Game) (bell tea.Cmd) {
 		n := len(after)
 		mv, from := after[n-1], g.PositionAt(n-1)
 		if m.ply == live && (shown == nil || n != len(before)+1 || *shown != mv) {
-			m.anims = board.Then(m.anims, board.Animate(from.Board, g.Position().Board, mv, now), now)
+			m.anims = board.Then(m.anims, board.Animate(from.Board, g.Position().Board, mv, m.animStart(), m.tempo()), now)
 		}
 		if c, ok := m.you.Side(); ok && from.Turn != c && m.cfg.Sound() {
 			bell = tea.Raw("\a")
@@ -424,7 +424,7 @@ func (m *Model) moved(was, g *chess.Game) (bell tea.Cmd) {
 		m.ply = live
 		var back []board.Anim
 		for n := len(before); n > common; n-- {
-			back = append(back, board.AnimateBack(was.PositionAt(n).Board, was.PositionAt(n-1).Board, before[n-1], now)...)
+			back = append(back, board.AnimateBack(was.PositionAt(n).Board, was.PositionAt(n-1).Board, before[n-1], m.animStart(), m.tempo())...)
 		}
 		m.anims = board.Then(nil, back, now)
 	default:
@@ -457,7 +457,7 @@ func (m *Model) done(d doneMsg) tea.Cmd {
 		if m.pending != nil && m.game != nil && m.pending.UCI() == d.cmd.Text {
 			with, mv := m.position().Board, *m.pending
 			m.pending = nil
-			m.anims = board.Then(nil, board.AnimateBack(with, m.position().Board, mv, m.elapsed()), m.elapsed())
+			m.anims = board.Then(nil, board.AnimateBack(with, m.position().Board, mv, m.animStart(), m.tempo()), m.elapsed())
 		}
 	case match.OpChat, match.OpLobbyChat:
 		// The line comes back to be sent again.
@@ -535,6 +535,7 @@ func (m *Model) scene() board.Scene {
 	s := board.NewScene(pos.Board)
 	s.Theme, s.Style = board.Theme(m.cfg.BoardTheme()), m.style()
 	s.Flip, s.Now, s.Still, s.Anims = m.flipped(), m.elapsed(), !m.o.Animations, m.anims
+	s.Tempo = m.tempo()
 	s.LastMove = m.lastMove()
 	if m.canType() && (m.keyboard || m.drag != chess.NoSquare) {
 		s.Cursor = m.cursor

@@ -43,7 +43,7 @@ func TestRowsShowThePixels(t *testing.T) {
 		colour(t, depth)
 		for _, style := range []Style{Pixel, Letters} {
 			byCells := map[string]string{}
-			for ms := 0; ms < 2600; ms += 99 {
+			for ms := 0; ms < 1900; ms += 49 {
 				s := busy()
 				s.Now, s.Style = time.Duration(ms)*time.Millisecond, style
 				const w, h = 98, 49

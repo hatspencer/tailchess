@@ -151,7 +151,7 @@ func (g *textGrid) particles(s *Scene, l Layout) {
 			for i := range 6 {
 				ang := float64(i) / 6 * 2 * math.Pi
 				at(float64(a.At.File()), float64(a.At.Rank()), shard(uint64(i)<<8|uint64(a.At), 0.35*math.Cos(ang), 0.35*math.Sin(ang), dx, dy,
-					span(s.Now, a.Start, captureTime)), '*')
+					span(s.Now, a.Start, a.Dur)), '*')
 			}
 		case OverAnim:
 			file, rank, headroom := a.place(l.Flip)

@@ -38,6 +38,8 @@ type Scene struct {
 	Now time.Duration
 	// Still draws the scene with every animation finished and nothing breathing.
 	Still bool
+	// Tempo scales the time in which the targets pop in.
+	Tempo Tempo
 
 	Theme       Theme
 	Style       Style
@@ -56,9 +58,9 @@ func NewScene(squares [64]chess.Piece) Scene {
 const (
 	cursorPeriod = 1800 * time.Millisecond
 	checkPeriod  = 1100 * time.Millisecond
-	popTime      = 160 * time.Millisecond
+	popTime      = 80 * time.Millisecond
 	// popStagger is how much later a target further from the piece appears.
-	popStagger = 14 * time.Millisecond
+	popStagger = 6 * time.Millisecond
 	// breathSteps is how many shades a breathing square has. Between two of them the frame
 	// does not change, so a board that only breathes costs a few rows a few times a second.
 	breathSteps = 10
@@ -71,7 +73,7 @@ func (s Scene) Moving() bool {
 		return false
 	}
 	return Active(s.Anims, s.Now) ||
-		len(s.Targets) > 0 && s.Now < s.SelectedAt+popTime+7*popStagger
+		len(s.Targets) > 0 && s.Now < s.SelectedAt+s.Tempo.of(popTime+7*popStagger)
 }
 
 // Breathing reports whether the scene never comes to rest, for a cursor or a check that
@@ -94,9 +96,9 @@ func (s *Scene) pop(sq chess.Square) float64 {
 	}
 	at := s.SelectedAt
 	if s.Selected < chess.NoSquare {
-		at += time.Duration(distance(s.Selected, sq)) * popStagger
+		at += s.Tempo.of(time.Duration(distance(s.Selected, sq)) * popStagger)
 	}
-	return fx.EaseOut(span(s.Now, at, popTime))
+	return fx.EaseOut(span(s.Now, at, s.Tempo.of(popTime)))
 }
 
 // marks is what the highlights of one square add up to.
@@ -170,7 +172,7 @@ func (st *stage) set(s *Scene) {
 				if s.Now < c.Start {
 					st.pieces[c.At] = c.Piece
 				} else {
-					st.marks[c.At].flash = 0.7 * (1 - span(s.Now, c.Start, flashTime))
+					st.marks[c.At].flash = 0.7 * (1 - span(s.Now, c.Start, time.Duration(flashPart*float64(c.Dur))))
 				}
 			}
 		}
