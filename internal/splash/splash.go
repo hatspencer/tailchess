@@ -1,9 +1,12 @@
 // Package splash draws the start-up splash of tchess and the wordmark that stays behind as
 // the launcher's header.
 //
-// The splash: a chessboard rolls out from under the middle of the screen, the letters of the
-// name move onto it the way chess pieces move, and a knight hops home over them. Where he
-// lands, a wave of light runs through the word and the tagline appears.
+// The mark is a position on one rank of a chessboard: each letter of the name is a piece on
+// its own square. art.go has the drawings.
+//
+// The splash: the board rolls out from the middle of the name's rank, the letters move to
+// their squares the way chess pieces move, and a knight hops home over them. Where he lands,
+// a wave of light runs through the word and the tagline appears.
 //
 // There is no clock and no state here. Every picture is a pure function of the size and the
 // elapsed time, so a caller can show any moment of it, and the end of it when nothing moves.
@@ -71,22 +74,22 @@ func Frame(w, h int, elapsed time.Duration) []string {
 	g := newGrid(w, 2*h)
 	defer g.free()
 
-	// The word stands on the board a little below the middle, because the knight needs the
-	// room above it and the board and the tagline the room below. The base is an even pixel
-	// row less one, like in the mark, so the header has the same cells as the last frame.
+	// The mark is a little below the middle, because the knight needs the room above it and
+	// the board and the tagline the room below. Its top is an even pixel row, like in the
+	// header, so the header has the same cells as the last frame.
 	depth := min(14, h/2)
-	base := (h + (markPxH-depth)/4) / 2 * 2
-	base = max(base, 14) + 1
+	bottom := max((h+(markPxH-depth)/4)/2*2, 14) + 2
+	top := bottom - markPxH
 	x0 := (w - markW) / 2
 
-	drawBoard(g, p, x0, base, depth, t)
-	drawLetters(g, p, x0, base-letterH, t)
-	drawKnight(g, p, x0, base, t)
+	drawBoard(g, p, x0, top, depth, t)
+	drawLetters(g, p, x0, top+letterY0, t)
+	drawKnight(g, p, x0, top, t)
 
 	rows := g.rows()
 	tag := app.Tagline
 	if f := quant((t - tagFrom) / tagFor); f > 0 {
-		at := min((base+depth)/2+2, h-1)
+		at := min((bottom+depth)/2+1, h-1)
 		left := (w - len(tag)) / 2
 		text := ink(mix(p.bg, p.dim, f), "").Paint(tag)
 		rows[at] = strings.Repeat(" ", left) + text + strings.Repeat(" ", w-left-len(tag))
@@ -119,8 +122,10 @@ func newPalette() palette {
 		// The ramp ends in near-white, which is no highlight on a light background.
 		p.hot = fx.BestOn(p.bg, ui.Hex(ui.AccentRamp[n-1]), ui.Hex(ui.AccentRamp[0]))
 	}
-	p.light = mix(p.bg, p.dim, 0.8)
-	p.dark, p.glow = mix(p.bg, p.accent, 0.2), p.hot
+	// The squares are near to the background, so the two colours of the letters are clear on
+	// the two colours of the squares.
+	p.light = mix(p.bg, p.dim, 0.45)
+	p.dark, p.glow = mix(p.bg, p.accent, 0.22), p.hot
 	if ui.Profile() < colorprofile.TrueColor {
 		// The 256 colours have no dark tints, only greys: a tinted square comes out olive
 		// at one brightness and green at the next.
@@ -129,82 +134,117 @@ func newPalette() palette {
 	return p
 }
 
-// squareW is the width of a square of the board where the word stands.
-const squareW = 6
+// The board around the rank of the word: how far it goes above the rank and to its sides
+// before it is the background again.
+const (
+	boardAbove = tileH
+	boardSide  = 18
+)
 
-// boardRank is the rank of the board that pixel row k below the horizon shows, and how large
-// a square is there: ranks grow towards the viewer.
-func boardRank(k int) (rank int, size float64) {
-	for r, y := 0, 0; ; r++ {
-		if y += r + 1; k < y {
-			return r, squareW + 0.55*float64(k)
+// drawBoard draws the board as a diagram shows it, flat. The rank of the word has its full
+// colours below the word. The other squares fade with their distance from it: one rank above,
+// and depth pixel rows below.
+func drawBoard(g *grid, p palette, x0, top, depth int, t float64) {
+	left, y0 := x0+rankX0, top+rankY0
+	// The board is the background again before the edge of the screen cuts it.
+	sideL, sideR := float64(min(boardSide, left+1)), float64(min(boardSide, g.w-left-rankW+1))
+	for y := y0 - boardAbove; y < y0+tileH+depth; y++ {
+		rank, down := floorDiv(y-y0, tileH), 1.0
+		switch {
+		case rank < 0:
+			down = 0.4 * float64(y-y0+boardAbove+1) / (boardAbove + 1)
+		case rank > 0:
+			down = 0.65 * (1 - float64(y-y0-tileH)/float64(depth+1))
 		}
-	}
-}
-
-// drawBoard draws the board in perspective, from the row the word stands on down to the
-// viewer. It fades towards the sides and the front.
-func drawBoard(g *grid, p palette, x0, base, depth int, t float64) {
-	cx := float64(g.w) / 2
-	reach := float64(markW)/2 + 14
-	for k := range depth {
-		rank, size := boardRank(k)
 		for x := range g.w {
-			wx := (float64(x) + 0.5 - cx) / size
-			file := int(math.Floor(wx))
-			// Square by square from the middle outwards, one rank after the other.
-			at := boardFrom + (boardTo-boardFrom-0.2)*(math.Abs(float64(file)+0.5)/9+float64(rank)*0.1)
-			u := (t - at) / 0.2
+			file := floorDiv(x-left, tileW)
+			// Square by square from the middle of the word outwards, one rank after the other.
+			far := math.Abs(float64(file)-float64(len(word)/2))/9 + math.Abs(float64(rank))*0.1
+			u := (t - boardFrom - (boardTo-boardFrom-0.2)*far) / 0.2
 			if u <= 0 {
 				continue
 			}
-			fade := 1 - float64(k)/float64(depth+1)
-			if d := math.Abs(float64(x)-cx) * 6 / size; d > reach-14 {
-				fade *= 1 - (d-reach+14)/14
+			fade := down
+			switch {
+			case x < left:
+				fade *= 1 - float64(left-x)/sideL
+			case x >= left+rankW:
+				fade *= 1 - float64(x-left-rankW+1)/sideR
 			}
 			if fade = quant(fade); fade <= 0 {
 				continue
 			}
-			c, lit := p.dark, false
-			if (file+rank)&1 == 0 {
-				c, lit = p.light, fade > 0.2
-			}
+			light := lightSquare(file, rank)
+			// Without colour, a light square is a shade: the squares of the word, and the
+			// squares below them. The header has the first, so the two pictures agree.
+			shade := light && (fade == 1 || rank > 0 && fade > 0.2)
 			if p.flat {
-				if lit {
-					g.set(x, base+k, pixel{c, true})
+				if shade {
+					g.set(x, y, pixel{hex: p.light, shade: true})
 				}
 				continue
 			}
-			// Without colour, a gap under the word keeps it apart from the board.
-			lit = lit && k > 0
+			c := p.dark
+			if light {
+				c = p.light
+			}
 			// A square arrives bright and settles.
 			c = mix(p.glow, c, 0.5+0.5*quant(u))
-			g.set(x, base+k, pixel{mix(p.bg, c, fade), lit})
+			g.set(x, y, pixel{hex: mix(p.bg, c, fade), shade: shade})
 		}
 	}
 }
 
+// drawRank draws the squares of the word, settled, with the mark's left edge at x0 and its
+// top at top.
+func (p palette) drawRank(g *grid, x0, top int) {
+	for i := range len(word) {
+		px := pixel{hex: p.light, shade: true}
+		if !lightSquare(i, 0) {
+			if p.flat {
+				continue
+			}
+			px = pixel{hex: p.dark}
+		}
+		for y := range tileH {
+			for x := range tileW {
+				g.set(x0+rankX0+i*tileW+x, top+rankY0+y, px)
+			}
+		}
+	}
+}
+
+// floorDiv is a/b rounded down, also for a negative a.
+func floorDiv(a, b int) int {
+	q := a / b
+	if a%b < 0 {
+		q--
+	}
+	return q
+}
+
 // approach is where a letter comes from, as an offset from its place, u of the way through
-// its move. The moves are those of the pieces, one for each letter.
+// its move. The moves are those of the pieces, in whole squares, one for each letter. The
+// first four letters have the moves of their own forms: rook, bishop, pawn and knight.
 func approach(i int, u float64) (dx, dy float64) {
 	r := 1 - fx.EaseOut(u)
 	switch i {
 	case 0: // a rook along the rank
-		return -34 * r, 0
+		return -5 * tileW * r, 0
 	case 1, 6: // a bishop
-		return 18 * r, -18 * r
-	case 2: // a pawn, straight ahead
-		return 0, -16 * r
+		return 3 * tileW * r, -3 * tileH * r
+	case 2: // a pawn, two squares ahead from its own side
+		return 0, 2 * tileH * r
 	case 4: // a bishop from the other side
-		return -18 * r, -18 * r
+		return -3 * tileW * r, -3 * tileH * r
 	case 3, 5, 7: // a knight: two along, then one down
-		side := 14.0
+		side := 2.0 * tileW
 		if i == 5 {
-			side = -14
+			side = -side
 		}
-		return side * (1 - fx.EaseInOut(u/0.55)), -9 * (1 - fx.EaseInOut((u-0.45)/0.55))
+		return side * (1 - fx.EaseInOut(u/0.55)), -tileH * (1 - fx.EaseInOut((u-0.45)/0.55))
 	}
-	return 34 * r, 0 // the other rook
+	return 5 * tileW * r, 0 // the other rook
 }
 
 func drawLetters(g *grid, p palette, x0, y0 int, t float64) {
@@ -219,7 +259,7 @@ func drawLetters(g *grid, p palette, x0, y0 int, t float64) {
 			}
 			dx, dy := approach(i, v)
 			c := mix(p.bg, p.letter(l, 3), 0.5/float64(e))
-			l.draw(g, x0+round(dx), y0+round(dy), func(int, int) pixel { return pixel{c, false} })
+			l.draw(g, x0+round(dx), y0+round(dy), func(int, int) pixel { return pixel{hex: c} })
 		}
 	}
 	for i, l := range letters {
@@ -229,24 +269,18 @@ func drawLetters(g *grid, p palette, x0, y0 int, t float64) {
 		}
 		if u < 1 {
 			dx, dy := approach(i, u)
-			l.draw(g, x0+round(dx), y0+round(dy), func(_, y int) pixel { return pixel{p.letter(l, y), true} })
+			l.draw(g, x0+round(dx), y0+round(dy), func(_, y int) pixel { return pixel{hex: p.letter(l, y), lit: true} })
 			continue
 		}
 		heat := quant(1 - (t-start(i)-letterFor)/coolFor)
 		dip := 0
 		if landed := t - hopLanding(i); landed >= 0 && landed < 0.09 {
-			dip = 1 // the knight stands on it
+			dip = 1 // the knight stands on it, and its square has the room
 		}
 		l.draw(g, x0, y0+dip, func(x, y int) pixel {
 			c := mix(p.letter(l, y), p.hot, 0.8*heat)
-			return pixel{mix(c, p.hot, sweepAt(x, y, (t-home)/sweepFor)), true}
+			return pixel{hex: mix(c, p.hot, sweepAt(x, y, (t-home)/sweepFor)), lit: true}
 		})
-		if dip == 1 {
-			// The board is in front: a pressed letter does not cover it.
-			for x := l.x; x < l.x+l.w; x++ {
-				g.set(x0+x, y0+letterH, pixel{p.dark, false})
-			}
-		}
 	}
 }
 
@@ -268,7 +302,7 @@ func (p palette) letter(l letter, y int) string {
 	if l.accent {
 		c = p.accent
 	}
-	return p.shade(c, 0.045*float64(y))
+	return p.shade(c, 0.035*float64(y))
 }
 
 // shade is c, by f nearer to the background.
@@ -304,11 +338,11 @@ func hopLanding(i int) float64 {
 	return math.Inf(1)
 }
 
-func drawKnight(g *grid, p palette, x0, base int, t float64) {
+func drawKnight(g *grid, p palette, x0, top int, t float64) {
 	if t <= hopFrom {
 		return
 	}
-	y0 := base - knightH
+	y0 := top + knightY0
 	if t >= home {
 		pose := pose{}
 		if t < home+0.1 {
@@ -317,13 +351,13 @@ func drawKnight(g *grid, p palette, x0, base int, t float64) {
 		p.drawKnight(g, x0, y0, pose, func(x, y int) float64 {
 			return max(0.8*quant(1-(t-home)/coolFor), sweepAt(x, y, (t-home)/sweepFor))
 		})
-		drawDust(g, p, x0+knightW/2, base, (t-home)/0.35)
+		drawDust(g, p, x0+knightW/2, top+markPxH, (t-home)/0.35)
 		return
 	}
 	stops := [4][2]float64{{float64(markW + 14), -4}, {}, {}, {0, 0}}
 	for n, i := range hopLetters {
 		l := letters[i]
-		stops[n+1] = [2]float64{float64(l.x+l.w/2) - knightW/2, -letterH + 1}
+		stops[n+1] = [2]float64{float64(l.x+l.w/2) - knightW/2, -letterH - 1}
 	}
 	n := min(int((t-hopFrom)/hopFor), 2)
 	u := (t-hopFrom)/hopFor - float64(n)
@@ -370,13 +404,13 @@ func (p palette) drawKnight(g *grid, x0, y0 int, how pose, heat func(x, y int) f
 				}
 			}
 			if lit {
-				c = mix(c, p.hot, heat(x, y-(knightH-letterH)))
+				c = mix(c, p.hot, heat(x, y+knightY0-letterY0))
 			}
 			px := x
 			if how.left {
 				px = knightW - 1 - x
 			}
-			g.set(x0+px, y0+y, pixel{c, lit})
+			g.set(x0+px, y0+y, pixel{hex: c, lit: lit})
 		}
 	}
 }
@@ -391,7 +425,7 @@ func drawDust(g *grid, p palette, cx, base int, u float64) {
 		far := 5 + 7*fx.HashFrac(uint64(i), 1)*fx.EaseOut(u) + 2*u
 		up := 1 + 4*fx.HashFrac(uint64(i), 2)*4*u*(1-u)
 		c := mix(p.hot, p.bg, quant(u))
-		g.set(cx+round(side*far), base-round(up), pixel{c, u < 0.6})
+		g.set(cx+round(side*far), base-round(up), pixel{hex: c, lit: u < 0.6})
 	}
 }
 

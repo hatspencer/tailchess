@@ -19,6 +19,9 @@ type pixel struct {
 	// lit says whether the pixel is drawn when there is no colour to tell it from its
 	// neighbours: the dark squares of the board and the knight's eye are not.
 	lit bool
+	// shade says that the pixel is a light square of the board. Without colour, a cell of two
+	// such pixels is a light shade, so the squares show and the letters stay solid.
+	shade bool
 }
 
 // grid is a picture of two pixel rows to a cell row.
@@ -94,19 +97,16 @@ func (g *grid) rows() []string {
 		}
 		for x := range g.w {
 			t, u := g.px[2*r*g.w+x], g.px[(2*r+1)*g.w+x]
-			if mono {
-				t, u = monoPixel(t), monoPixel(u)
-			}
 			var k [2]string
 			c := " "
 			switch {
+			case mono:
+				c = monoCell(t, u)
 			case t.hex == "" && u.hex == "":
 			case u.hex == "":
 				k, c = [2]string{t.hex, ""}, "▀"
 			case t.hex == "":
 				k, c = [2]string{u.hex, ""}, "▄"
-			case t.hex == u.hex && mono:
-				k, c = [2]string{t.hex, ""}, "█"
 			case t.hex == u.hex:
 				k = [2]string{"", t.hex}
 			default:
@@ -124,12 +124,20 @@ func (g *grid) rows() []string {
 	return out
 }
 
-// monoPixel is p without colour: one shared ink when lit, nothing when not.
-func monoPixel(p pixel) pixel {
-	if !p.lit {
-		return pixel{}
+// monoCell is the cell of two pixels without colour: blocks for the lit pixels, a light shade
+// for a cell of the board, and a space for all others.
+func monoCell(t, u pixel) string {
+	switch {
+	case t.lit && u.lit:
+		return "█"
+	case t.lit:
+		return "▀"
+	case u.lit:
+		return "▄"
+	case t.shade && u.shade:
+		return "░"
 	}
-	return pixel{hex: "#ffffff", lit: true}
+	return " "
 }
 
 func ink(fg, bg string) *fx.Ink {

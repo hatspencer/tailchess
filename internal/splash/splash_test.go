@@ -118,8 +118,7 @@ func TestSplashEndsInTheMark(t *testing.T) {
 		if at < 0 || at+len(mark) > h {
 			t.Fatalf("height %d: no mark in the frame", h)
 		}
-		// The last row of the mark also has the board, which goes on in the splash.
-		for i, r := range mark[:len(mark)-1] {
+		for i, r := range mark {
 			if got := ansi.Cut(frame[at+i], 10, 10+markW); got != r {
 				t.Errorf("height %d row %d:\n%q\n%q", h, i, got, r)
 			}
@@ -144,20 +143,28 @@ func TestMark(t *testing.T) {
 }
 
 func TestSmallMark(t *testing.T) {
-	colour(t, "truecolor", true)
 	w := ansi.StringWidth(app.WordmarkArt[0])
-	if w > 60 {
+	if w > 64 {
 		t.Errorf("the small mark is %d cells wide", w)
 	}
-	rows := SmallMark()
-	checkRows(t, "small mark", rows, w, len(app.WordmarkArt))
-	for i, r := range rows {
-		plain := app.WordmarkArt[i]
-		if ansi.Strip(r) != plain {
-			t.Errorf("row %d is not the art", i)
-		}
-		if []rune(plain)[smallSplit-1] != ' ' {
-			t.Errorf("row %d: the colour changes inside a letter", i)
+	for _, p := range profiles {
+		colour(t, p, true)
+		checkRows(t, p+" small mark", SmallMark(), w, len(app.WordmarkArt))
+	}
+}
+
+// The banner of a plain command shows app.WordmarkArt, which has no access to this package.
+// The art is the small mark without colour, so the letters have one source.
+func TestWordmarkArtIsTheSmallMark(t *testing.T) {
+	colour(t, "none", true)
+	if got := SmallMark(); !slices.Equal(got, app.WordmarkArt) {
+		t.Errorf("app.WordmarkArt is not the small mark. Put these rows there:\n%s", strings.Join(got, "\n"))
+	}
+	// The big mark has the same rank, below the head of the knight.
+	big := MarkRows(100, 40)
+	for i, r := range app.WordmarkArt {
+		if got := ansi.Cut(big[len(big)-len(app.WordmarkArt)+i], rankX0, markW); got != r {
+			t.Errorf("row %d of the big mark has another rank:\n%q\n%q", i, got, r)
 		}
 	}
 }

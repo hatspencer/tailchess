@@ -3,8 +3,6 @@ package splash
 import (
 	"math"
 	"time"
-
-	"tailchess/internal/app"
 )
 
 // The size of the mark that MarkRows draws, in cells.
@@ -66,46 +64,34 @@ func MarkRowsAt(w, h int, elapsed time.Duration) []string {
 	p := newPalette()
 	g := newGrid(markW, markPxH)
 	defer g.free()
-	base := markPxH - 1
-	for x := range markW {
-		// The board seen from the side: the first rank of the splash's board.
-		c := p.dark
-		if int(math.Floor((float64(x)+0.5-float64(markW)/2)/squareW))&1 == 0 {
-			c = p.light
-		} else if p.flat {
-			continue
-		}
-		g.set(x, base, pixel{c, false})
-	}
+	p.drawRank(g, 0, 0)
 	f := (t - idleSweep) / idleFor
 	for _, l := range letters {
-		l.draw(g, 0, base-letterH, func(x, y int) pixel {
-			return pixel{mix(p.letter(l, y), p.hot, 0.6*sweepAt(x, y, f)), true}
+		l.draw(g, 0, letterY0, func(x, y int) pixel {
+			return pixel{hex: mix(p.letter(l, y), p.hot, 0.6*sweepAt(x, y, f)), lit: true}
 		})
 	}
 	how := pose{
 		blink: within(t, blinks[0], blinkFor) || within(t, blinks[1], blinkFor),
 		nod:   within(t, idleSweep-nodFor, nodFor),
 	}
-	p.drawKnight(g, 0, 0, how, func(x, y int) float64 { return 0.6 * sweepAt(x, y, f) })
+	p.drawKnight(g, 0, knightY0, how, func(x, y int) float64 { return 0.6 * sweepAt(x, y, f) })
 	return g.rows()
 }
 
 func within(t, from, length float64) bool { return t >= from && t < from+length }
 
-// smallSplit is the column of app.WordmarkArt where "chess" starts.
-const smallSplit = 31
-
-// SmallMark is the mark for a terminal that MarkFits refuses: app.WordmarkArt in the colours
-// of the big one. The rows have equal width.
+// SmallMark is the mark for a terminal that MarkFits refuses: the rank with the word, and no
+// knight. The rows have equal width. Without colour, they are app.WordmarkArt.
 func SmallMark() []string {
 	p := newPalette()
-	text, accent := ink(p.text, ""), ink(p.accent, "")
-	out := make([]string, len(app.WordmarkArt))
-	for i, row := range app.WordmarkArt {
-		cells := []rune(row)
-		at := min(smallSplit, len(cells))
-		out[i] = text.Paint(string(cells[:at])) + accent.Paint(string(cells[at:]))
+	g := newGrid(rankW, tileH)
+	defer g.free()
+	p.drawRank(g, -rankX0, -rankY0)
+	for _, l := range letters {
+		l.draw(g, -rankX0, letterY0-rankY0, func(_, y int) pixel {
+			return pixel{hex: p.letter(l, y), lit: true}
+		})
 	}
-	return out
+	return g.rows()
 }

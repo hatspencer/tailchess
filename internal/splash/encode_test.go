@@ -16,7 +16,7 @@ func TestRowsShowThePixels(t *testing.T) {
 	defer g.free()
 	shades := []string{"", "#102030", "#e0a040", "#ffffff"}
 	for i := range g.px {
-		g.px[i] = pixel{shades[(i*i/3+i)%len(shades)], true}
+		g.px[i] = pixel{hex: shades[(i*i/3+i)%len(shades)], lit: true}
 	}
 	hex := func(c any) string {
 		if c, ok := c.(interface{ RGBA() (r, g, b, a uint32) }); ok && c != nil {
