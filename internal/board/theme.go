@@ -82,13 +82,16 @@ func mix(a, b col, f float64) col {
 }
 
 // inks are the tones of one side's pieces, indexed by tone.
-type inks [6]col
+type inks [tones]col
 
 // themeDef is a theme as written: true colours, and for a sixteen-colour terminal the palette
 // index of each role. The indices are chosen, not computed: the nearest of sixteen would give
 // both squares of a wooden board the same colour.
 type themeDef struct {
-	light, dark                                string
+	light, dark string
+	// plain are the hues of the two squares under glyphs and letters, when the 256 colours tell
+	// them apart better from the marks than those of light and dark. Empty is light and dark.
+	plain                                      [2]string
 	last, selected, cursor, check, target, won string
 	white, black                               [5]string // outline, body, light, shade, detail
 
@@ -98,45 +101,45 @@ type themeDef struct {
 }
 
 var (
-	ivory = [5]string{"#41301f", "#f7efdd", "#ffffff", "#cfbd9c", "#8a6f4d"}
-	ebony = [5]string{"#120e0c", "#40352f", "#97867a", "#241d19", "#b5a08e"}
+	ivory = [5]string{"#1c120a", "#f7edd8", "#ffffff", "#c2a77c", "#4a3521"}
+	ebony = [5]string{"#050403", "#2c2420", "#8f7f72", "#120e0c", "#dccab5"}
 )
 
 var themeDefs = map[Theme]themeDef{
 	Classic: {
-		light: "#e2c596", dark: "#a8744a",
+		light: "#efd6a8", dark: "#935a34", plain: [2]string{"#e2c596", "#a8744a"},
 		last: "#e3c63b", selected: "#7fb04c", cursor: "#2f8fd8", check: "#e0322b", target: "#3f7f4a", won: "#ffd75a",
 		white: ivory, black: ebony,
 		light16: 7, dark16: 3, glyph16: 3, last16: 6,
 	},
 	Green: {
-		light: "#e4e6c3", dark: "#6f9150",
+		light: "#e9ecce", dark: "#5f8743",
 		last: "#e6dc3e", selected: "#e0a63a", cursor: "#2c86d6", check: "#e0322b", target: "#2f5d3a", won: "#ffd75a",
-		white: [5]string{"#33402a", "#f8f8f0", "#ffffff", "#c6cbb0", "#7b8a68"},
-		black: [5]string{"#0f120d", "#383d37", "#89938a", "#1f231e", "#a9b5a9"},
+		white: [5]string{"#1d2616", "#f8f8ee", "#ffffff", "#b3ba98", "#4a5a3a"},
+		black: [5]string{"#050604", "#272c26", "#84907f", "#0f110e", "#cfdccf"},
 		// Bright green for the last move would drown in green squares.
 		light16: 7, dark16: 2, glyph16: 2, last16: 3,
 	},
 	Blue: {
-		light: "#d3e0ea", dark: "#5f8bb0",
+		light: "#dbe7f0", dark: "#4f7da6",
 		last: "#7fd0c4", selected: "#e8b84a", cursor: "#f07b2e", check: "#e0322b", target: "#27506f", won: "#ffd75a",
-		white:   [5]string{"#26394a", "#f8fbfd", "#ffffff", "#b9c8d4", "#6f8799"},
-		black:   [5]string{"#0d1217", "#323c46", "#8293a4", "#1c232a", "#a4b5c5"},
+		white:   [5]string{"#14222e", "#f7fafd", "#ffffff", "#a5b8c7", "#3f5669"},
+		black:   [5]string{"#05080b", "#232c35", "#7d90a2", "#0e1318", "#cddceb"},
 		light16: 7, dark16: 6, glyph16: 6, last16: 3,
 	},
 	Midnight: {
-		light: "#6c76a6", dark: "#3a4170",
+		light: "#7882b6", dark: "#30366a",
 		last: "#8a63c9", selected: "#3f9c93", cursor: "#5fd7ff", check: "#e8384f", target: "#8fe3d0", won: "#ffd75a",
-		white: [5]string{"#1b1f3b", "#eef0ff", "#ffffff", "#b4b9dc", "#6d74a8"},
+		white: [5]string{"#0d1026", "#eef0ff", "#ffffff", "#a6acd6", "#4a5088"},
 		// On a dark board a black piece needs a rim of light, not of shadow.
-		black:   [5]string{"#a3acdc", "#14162a", "#33385e", "#0b0c1a", "#7a83b8"},
+		black:   [5]string{"#b9c1ee", "#0f1124", "#3b4170", "#07080f", "#98a2dc"},
 		light16: 4, dark16: 8, glyph16: 5, last16: 6,
 	},
 	Mono: {
-		light: "#cfcfcf", dark: "#858585",
+		light: "#dadada", dark: "#747474",
 		last: "#c9b04a", selected: "#4f86bd", cursor: "#1f6fc0", check: "#d8433c", target: "#444444", won: "#f4e3a1",
-		white:   [5]string{"#2a2a2a", "#fafafa", "#ffffff", "#c0c0c0", "#7d7d7d"},
-		black:   [5]string{"#0a0a0a", "#353535", "#8c8c8c", "#1c1c1c", "#b0b0b0"},
+		white:   [5]string{"#141414", "#fafafa", "#ffffff", "#b4b4b4", "#4a4a4a"},
+		black:   [5]string{"#000000", "#282828", "#8a8a8a", "#0e0e0e", "#d4d4d4"},
 		light16: 7, dark16: 8, glyph16: 6, last16: 3,
 	},
 }
@@ -173,6 +176,7 @@ func (p *palette) picture(q chess.Piece, n int) *picture {
 	if v := p.painted[key]; v != nil {
 		return v
 	}
+	crisp := crispness(n)
 	v := &picture{sprite: spriteOf(shapeKey{q.Type(), n, p.rim(n), p.flat}), ink: make([]col, n*n), cover: make([]float32, n*n)}
 	ink := &p.piece[q.Color()]
 	for i := range v.part {
@@ -189,9 +193,21 @@ func (p *palette) picture(q chess.Piece, n int) *picture {
 			v.cover[i] = 0
 			continue
 		}
+		// A pixel with two tones in it leans to the one it has more of. The mean of a dark line
+		// and a light body is a colour of neither, and many such pixels are a piece out of focus.
+		var share [tones]float32
+		all := float32(0)
+		for t := toneOutline; t < tones; t++ {
+			w := float64(v.part[i][t] / v.cover[i])
+			if t == toneOutline || t == toneDetail {
+				w *= lineWeight
+			}
+			share[t] = float32(math.Pow(w, crisp))
+			all += share[t]
+		}
 		var r, g, b float32
 		for t := toneOutline; t < tones; t++ {
-			w := v.part[i][t] / v.cover[i]
+			w := share[t] / all
 			c := ink[t]
 			r += w * float32(c>>16&255)
 			g += w * float32(c>>8&255)
@@ -201,10 +217,29 @@ func (p *palette) picture(q chess.Piece, n int) *picture {
 		if n < 16 {
 			// So few pixels hold no soft edge: it would be wider than what it goes around.
 			v.cover[i] = min(1, max(0, 2.2*v.cover[i]-0.6))
+		} else if n < 24 {
+			v.cover[i] = min(1, max(0, 1.5*v.cover[i]-0.25))
 		}
 	}
 	p.painted[key] = v
 	return v
+}
+
+// lineWeight is how much more a line counts in a pixel than the body that it lies on.
+const lineWeight = 1.35
+
+// crispness is how far a pixel leans to its main tone: 1 is the plain mean. A small piece has
+// few pixels for each line, so it leans further.
+func crispness(n int) float64 {
+	switch {
+	case n <= 16:
+		return 2.4
+	case n <= 20:
+		return 2
+	case n <= 24:
+		return 1.7
+	}
+	return 1.45
 }
 
 // rim is how wide the outline of a piece is, in pixels.
@@ -215,7 +250,7 @@ func (p *palette) rim(n int) float64 {
 	case p.flat:
 		return 1
 	}
-	return max(0.85, 0.2+float64(n)/29)
+	return max(1, 0.25+float64(n)/26)
 }
 
 // look is what the pieces on a board are, which decides how far its squares have to give way.
@@ -262,6 +297,9 @@ func (d themeDef) palette(depth colorprofile.Profile, lk look) *palette {
 	}
 	for i, side := range [2][5]string{d.white, d.black} {
 		p.piece[i] = inks{0, hexCol(side[0]), hexCol(side[1]), hexCol(side[2]), hexCol(side[3]), hexCol(side[4])}
+		p.piece[i][toneGlint] = mix(p.piece[i][toneLight], hexCol("#ffffff"), 0.62)
+		// A dark shadow on a white piece is dirt, and on a black one it is depth.
+		p.piece[i][toneDeep] = mix(p.piece[i][toneShade], hexCol("#000000"), 0.2+0.3*float64(i))
 	}
 	for _, h := range []string{"#ffd75a", "#ff8a5c", "#7fd8be", "#8fb8ff", "#f3a6d0", "#fff6dc"} {
 		p.confetti = append(p.confetti, hexCol(h))
@@ -287,7 +325,11 @@ func (d themeDef) palette(depth colorprofile.Profile, lk look) *palette {
 	if lk == characters {
 		// A glyph has no outline of its own, so both squares move to the middle: dark enough
 		// for a white piece, light enough for a black one.
-		p.square = [2]col{withLuminance(d.light, 0.27), withLuminance(d.dark, 0.125)}
+		hue := [2]string{d.light, d.dark}
+		if d.plain[0] != "" {
+			hue = d.plain
+		}
+		p.square = [2]col{withLuminance(hue[0], 0.27), withLuminance(hue[1], 0.125)}
 		p.target = hexCol(d.won)
 		p.piece[0][toneBody], p.piece[1][toneBody] = hexCol("#ffffff"), hexCol("#000000")
 		for _, c := range []*col{&p.last, &p.selected, &p.cursor, &p.check, &p.won} {
