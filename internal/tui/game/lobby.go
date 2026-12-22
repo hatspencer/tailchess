@@ -358,7 +358,7 @@ func clockWhole(d time.Duration) string {
 func (m *Model) lobbyHints() []string {
 	switch {
 	case m.dialog != noDialog:
-		return []string{"esc back"}
+		return m.dialogKeys()
 	case m.chatting:
 		return []string{"enter send", "esc back to the lobby"}
 	case m.ended != nil:

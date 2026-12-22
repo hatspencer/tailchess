@@ -21,6 +21,7 @@ import (
 	_ "tailchess/cmd/games"
 	_ "tailchess/cmd/guide"
 	_ "tailchess/cmd/help"
+	_ "tailchess/cmd/highlights"
 	_ "tailchess/cmd/host"
 	_ "tailchess/cmd/install"
 	_ "tailchess/cmd/join"

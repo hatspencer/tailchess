@@ -139,6 +139,23 @@
 
   Supports --json: one document on stdout (see: tchess schema games).
 
+==== highlights
+
+  tchess highlights <id>
+  Show the best moves of a saved game
+
+    tchess highlights <id>          the list
+    tchess highlights play <id>     the moves on the board, one after the other
+    tchess highlights export <id>   the same as a GIF, recorded with VHS
+
+  The computer looks for sacrifices, mates, tactics and comebacks. This takes about two
+  seconds. The start of an id is enough: tchess games shows the ids.
+
+  Options
+        --top <n>  The number of moves, 1 to 20; 5 without it
+
+  Supports --json: one document on stdout (see: tchess schema highlights).
+
 ==== keys
 
   tchess keys
@@ -235,7 +252,7 @@
     tchess config --help      the same
 
   command (other values work too):
-    completion  config  doctor  frame  games  guide  help  host  install  join  keys  ls  play  prompt  purge  schema  serve  setup  solo  update  version
+    completion  config  doctor  frame  games  guide  help  highlights  host  install  join  keys  ls  play  prompt  purge  schema  serve  setup  solo  update  version
 
 ==== config
 
@@ -291,7 +308,7 @@
   With no argument, lists the commands that have one.
 
   command:
-    config  doctor  games  keys  ls  version
+    config  doctor  games  highlights  highlights-export  keys  ls  version
 
 ==== prompt
 

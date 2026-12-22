@@ -320,7 +320,7 @@ func TestPromotion(t *testing.T) {
 	tb.ada.typed("a8").keys("enter", "esc")
 	tb.ada.click("a7").click("a8")
 	box, x, y := tb.ada.m.promotionBox(100, 30)
-	cw, _ := promotionCell(100, 30)
+	_, cw, _ := tb.ada.m.promotionArea(100, 30)
 	tb.ada.send(tea.MouseClickMsg{X: x + 2 + 2*(cw+2) + 1, Y: y + len(box)/2, Button: tea.MouseLeft})
 	tb.sync()
 	tb.ada.moves("a7a8b")
@@ -663,6 +663,71 @@ func TestHelpHasTheContract(t *testing.T) {
 	for _, k := range menu.LobbyKeys {
 		if !strings.Contains(lobby, k.Keys) || !strings.Contains(lobby, k.Does) {
 			t.Errorf("the help of the lobby lacks %q", k.Keys)
+		}
+	}
+}
+
+// A narrow help drops the groups, then wraps. It cuts no text, and it says when it scrolls.
+func TestNarrowHelpIsWhole(t *testing.T) {
+	isolate(t)
+	for _, w := range []int{60, 40} {
+		m := demo(Options{}, w, 60, "keys")
+		text := strings.Join(strings.Fields(m.Frame()), " ")
+		for _, k := range m.helpKeys() {
+			if !strings.Contains(text, k.Does) {
+				t.Errorf("at %d columns the help cuts %q", w, k.Does)
+			}
+		}
+		if s := Frame(Options{}, w, 12, "keys"); !strings.Contains(s, "↑↓ scroll · lines 1–10 of ") {
+			t.Errorf("at %d columns nothing says that the help scrolls:\n%s", w, s)
+		}
+	}
+}
+
+func TestChatNoticeHasOneBullet(t *testing.T) {
+	isolate(t)
+	got := chatLines([]match.ChatLine{{Text: "the game starts: Ada plays white", System: true}}, 20, 2)
+	if want := []string{"· the game starts:  ", "  Ada plays white   "}; !slices.Equal(got, want) {
+		t.Errorf("the notice is %q, want %q", got, want)
+	}
+}
+
+// The box and the key line say the same, and the box lies on the squares.
+func TestQuestionLiesOnTheBoard(t *testing.T) {
+	isolate(t)
+	colour(t)
+	for _, size := range [][2]int{{160, 70}, {120, 40}, {100, 30}, {60, 40}, {60, 20}} {
+		for _, view := range []string{"leave", "resign", "promotion"} {
+			w, h := size[0], size[1]
+			m := demo(Options{}, w, h, view)
+			box, x, y := m.dialogBox(w, h)
+			bw := ansi.StringWidth(box[0])
+			if a := m.dialogArea(w, h); view != "promotion" || w > 60 {
+				if a.W == w || x <= a.X || x+bw >= a.X+a.W || y < a.Y || y+len(box) > a.Y+a.H {
+					t.Errorf("%s at %v: a box of %d by %d at %d, %d is not on the board %+v", view, size, bw, len(box), x, y, a)
+				}
+			}
+			if view == "leave" {
+				rows := strings.Split(ansi.Strip(m.Frame()), "\n")
+				if n := strings.Count(strings.Join(rows, "\n"), "y leave · esc stay"); n != 2 {
+					t.Errorf("%v: the keys show %d times, want 2", size, n)
+				}
+			}
+		}
+	}
+}
+
+// The board alone has the names and the clocks in one row, and at last the clocks alone.
+func TestClocksInOneRow(t *testing.T) {
+	isolate(t)
+	for w, want := range map[int]string{
+		34: "▸ Ada  6:42            Grace  6:11 ",
+		15: "▸ 6:42   6:11 ",
+	} {
+		m := demo(Options{}, 36, 9, "start")
+		want = strings.Join(strings.Fields(want), " ")
+		if got := m.clocks(w); strings.Join(strings.Fields(got), " ") != want || ansi.StringWidth(got) != w {
+			t.Errorf("%d cells: %q, want %q", w, got, want)
 		}
 	}
 }

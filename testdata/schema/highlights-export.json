@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tchess highlights-export --json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "command": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string"
+    },
+    "out": {
+      "type": "string"
+    },
+    "seconds": {
+      "type": "number"
+    },
+    "moments": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "ply": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string"
+          },
+          "san": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "ply",
+          "number",
+          "san",
+          "by",
+          "kind",
+          "note",
+          "score"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "id",
+    "out",
+    "seconds",
+    "moments"
+  ],
+  "additionalProperties": false
+}

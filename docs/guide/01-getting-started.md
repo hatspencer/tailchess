@@ -51,7 +51,7 @@ goes back. `?` shows all the keys.
 | Play the computer | Starts a game against the computer |
 | Settings | Changes your name, the board and the other settings |
 | Keys | Shows the keys of the game |
-| Saved games | Opens a finished game, move by move |
+| Saved games | Opens a finished game, move by move, or plays its best moves |
 | Changelog | Shows the latest changes, and which of them you have |
 | Doctor | Checks Tailscale, the game port and this machine |
 | Help & links | Opens the manual, the source or the issues page in your browser |

@@ -51,6 +51,7 @@ var menuKeys = []KeyRow{
 	{"join", "s", "watch, and leave the seat free"},
 	{"join", "a", "type an address: host, host:port or IP"},
 	{"join", "r", "look again now"},
+	{"saved games", "h", "play the best moves of a game"},
 	{"saved games", "x", "delete a game; asks first"},
 	{"changelog, doctor", "r", "read or check again"},
 }

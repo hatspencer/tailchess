@@ -359,19 +359,21 @@ func rule(name string, w int) string {
 
 // card is a player in two rows: the name and the clock, and what the player has taken.
 func (m *Model) card(c chess.Color, w int) []string {
+	clock := m.clockView(c)
 	return []string{
-		spread2(m.who(c), m.clockView(c), w),
+		spread2(m.who(c, w-ansi.StringWidth(clock)-1), clock, w),
 		fit(ui.StyleDim.Render(c.String()+" ")+m.taken(c, w-6), w),
 	}
 }
 
 // bar is a player in one row.
 func (m *Model) bar(c chess.Color, w int) string {
-	left := m.who(c)
+	clock := m.clockView(c)
+	left := m.who(c, w-ansi.StringWidth(clock)-1)
 	if room := w - ansi.StringWidth(left) - 16; room > 6 {
 		left += "  " + m.taken(c, room)
 	}
-	return spread2(left, m.clockView(c), w)
+	return spread2(left, clock, w)
 }
 
 // spread2 is spread for a right part that must stay: the left one is cut.
@@ -380,7 +382,9 @@ func spread2(left, right string, w int) string {
 	return fit(fit(left, max(w-b-1, 0))+" "+right, w)
 }
 
-func (m *Model) who(c chess.Color) string {
+// who is the state and the name of a player. The level of a computer takes the longest form that
+// w cells have room for.
+func (m *Model) who(c chess.Color, w int) string {
 	s := m.snap.Seats[c]
 	if s.Empty() {
 		return ui.StyleDim.Render("○ waiting for a player")
@@ -395,7 +399,13 @@ func (m *Model) who(c chess.Color) string {
 	}
 	switch {
 	case s.IsBot:
-		name += ui.StyleDim.Render(fmt.Sprintf(" level %d", s.BotLevel))
+		for _, form := range []string{" level %d", " L%d"} {
+			level := fmt.Sprintf(form, s.BotLevel)
+			if ansi.StringWidth(mark+name+level) <= w {
+				name += ui.StyleDim.Render(level)
+				break
+			}
+		}
 	case !s.Connected:
 		name += ui.StyleYellow.Render(" away")
 	}
@@ -420,19 +430,25 @@ func (m *Model) taken(c chess.Color, w int) string {
 	return cut(out+glyphs.String(), w)
 }
 
-// clockView is the clock of c. The mark says whose move it is, for an eye without colours.
+// clockView is the clock of c, with the mark before it.
 func (m *Model) clockView(c chess.Color) string {
+	mark, clock := m.clockParts(c)
+	return mark + clock
+}
+
+// clockParts is the clock of c. The mark says whose move it is, for an eye without colours.
+func (m *Model) clockParts(c chess.Color) (mark, clock string) {
 	s := m.snap
 	turn := s.Phase == match.PhasePlaying && s.TurnColor() == c
-	mark := "  "
+	mark = "  "
 	if turn {
 		mark = ui.StyleAccent.Render("▸ ")
 	}
 	if !s.TC.Timed() {
 		if turn {
-			return mark + ui.StyleAccent.Render("to move")
+			return mark, ui.StyleAccent.Render("to move")
 		}
-		return ""
+		return "", ""
 	}
 	left := s.Remaining(c, m.now)
 	text := " " + clockText(left) + " "
@@ -443,13 +459,13 @@ func (m *Model) clockView(c chess.Color) string {
 		if turn && s.ClockRunning && m.o.Animations && left%(500*time.Millisecond) < 250*time.Millisecond {
 			style = style.Reverse(ui.ColorEnabled())
 		}
-		return mark + style.Render(text)
+		return mark, style.Render(text)
 	case turn && left < tenthsBelow:
-		return mark + ui.StyleWarn.Render(text)
+		return mark, ui.StyleWarn.Render(text)
 	case turn:
-		return mark + ui.StyleBadge.Render(text)
+		return mark, ui.StyleBadge.Render(text)
 	}
-	return mark + ui.StyleDim.Render(text)
+	return mark, ui.StyleDim.Render(text)
 }
 
 // clockText is a time as a clock shows it, with tenths when it is short.
@@ -592,8 +608,10 @@ func chatLines(chat []match.ChatLine, w, n int) []string {
 		var block []string
 		for j, part := range ui.WrapWords(text, max(w-2, 8)) {
 			switch {
-			case l.System:
+			case l.System && j == 0:
 				part = ui.StyleDim.Render("· " + part)
+			case l.System:
+				part = "  " + ui.StyleDim.Render(part)
 			case j == 0 && strings.HasPrefix(part, l.From+":"):
 				part = ui.StyleCyan.Render(l.From+":") + part[len(l.From)+1:]
 			case j > 0:
@@ -653,11 +671,43 @@ func (m *Model) status(w int, clocks bool) string {
 	if !ok {
 		text = m.state()
 		if clocks && m.snap.TC.Timed() && m.snap.Phase == match.PhasePlaying && m.offer() == "" {
-			c := m.bottom()
-			text = strings.TrimLeft(m.clockView(c), " ") + ui.StyleDim.Render("vs") + m.clockView(c.Other())
+			text = m.clocks(w)
 		}
 	}
 	return cut(text, w)
+}
+
+// clocks is the two players in one row, the lower one of the board first. Without room for the
+// names, it has the clocks alone.
+func (m *Model) clocks(w int) string {
+	c := m.bottom()
+	mark, clock := [2]string{}, [2]string{}
+	room := w - 2 // the space between the players
+	for i, side := range []chess.Color{c, c.Other()} {
+		mark[i], clock[i] = m.clockParts(side)
+		room -= ansi.StringWidth(mark[i]+clock[i]) + 1
+	}
+	a, b := m.snap.Seats[c].Name, m.snap.Seats[c.Other()].Name
+	na, nb := ansi.StringWidth(a), ansi.StringWidth(b)
+	if na+nb > room {
+		// The shorter name keeps its cells, as far as half of the room.
+		if na <= nb {
+			na = min(na, room/2)
+			nb = room - na
+		} else {
+			nb = min(nb, room/2)
+			na = room - nb
+		}
+	}
+	if na < min(3, ansi.StringWidth(a)) || nb < min(3, ansi.StringWidth(b)) {
+		for i := range mark {
+			if mark[i] = ""; m.snap.TurnColor() == []chess.Color{c, c.Other()}[i] {
+				mark[i] = ui.StyleAccent.Render("▸")
+			}
+		}
+		return spread(mark[0]+clock[0], mark[1]+clock[1], w)
+	}
+	return spread(mark[0]+cut(a, na)+" "+clock[0], mark[1]+cut(b, nb)+" "+clock[1], w)
 }
 
 // state is what the game waits for, in words.
@@ -766,7 +816,7 @@ func (m *Model) hints() []string {
 	case m.dialog == askPromotion:
 		return []string{"q r b n pick", "esc cancel"}
 	case m.dialog != noDialog:
-		return []string{"esc back"}
+		return m.dialogKeys()
 	case m.chatting:
 		return []string{"enter send", "esc back to the game"}
 	case m.ended != nil:

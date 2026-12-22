@@ -89,6 +89,17 @@ func Fit(w, h int, style Style, coords bool) Layout {
 	return l
 }
 
+// raise is how many pixels the coloured squares are above their cells. A character fills one row,
+// so in a square of two rows it is at the top. One pixel up, and the square has half a row above
+// the character and half a row below it. In the first row of the area, the top squares lose that
+// pixel.
+func (l Layout) raise() int {
+	if l.SqH == 2 {
+		return 1
+	}
+	return 0
+}
+
 // Layout is where Render draws the scene in an area of w by h cells: what a mouse click is
 // tested against.
 func (s Scene) Layout(w, h int) Layout {

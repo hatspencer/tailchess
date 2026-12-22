@@ -75,6 +75,7 @@ var art = map[int]map[chess.PieceType]string{
 			....ooooooooooo.
 			................`,
 		chess.Bishop: `
+			................
 			.......oo.......
 			......o##o......
 			......oooo......
@@ -85,7 +86,6 @@ var art = map[int]map[chess.PieceType]string{
 			....o######o....
 			.....o####o.....
 			....oxxxxxxo....
-			.....o####o.....
 			.....o####o.....
 			....o######o....
 			..oo########oo..
@@ -109,14 +109,14 @@ var art = map[int]map[chess.PieceType]string{
 			..oooooo
 			........`,
 		chess.Queen: `
+			........
 			.......o
-			....o.o#
-			...o#oo#
-			.o.o#oo#
-			o#oo#oo#
-			o#o#####
-			.o######
-			.o######
+			..o...o#
+			.o#o..o#
+			.o#oo.o#
+			.o##o.o#
+			.o##oo##
+			..o#####
 			..o#####
 			..oxxxxx
 			...o####
@@ -126,11 +126,11 @@ var art = map[int]map[chess.PieceType]string{
 			.ooooooo
 			........`,
 		chess.King: `
+			........
 			......oo
 			....ooo#
 			....o###
 			....ooo#
-			......o#
 			..ooooo#
 			.o####x#
 			.o#####x
@@ -146,31 +146,32 @@ var art = map[int]map[chess.PieceType]string{
 	12: {
 		chess.Pawn: `
 			......
+			......
 			....oo
 			...o##
 			...o##
 			....o#
 			...oxx
 			....o#
-			....o#
 			...o##
 			..o###
 			..oooo
 			......`,
 		chess.Knight: `
-			.....o.o....
-			....o#o#oo..
+			............
+			.....oo.....
+			....o##oo...
+			...o#x###o..
+			..o######xo.
+			.o#######xo.
+			.o##oo###xo.
+			..oo.o###xo.
+			....o####xo.
 			...o######o.
-			..o#x#####xo
-			.o########xo
-			.o#x#oo###xo
-			.ooo.o####xo
-			....o#####xo
-			...o######xo
-			..o########o
-			..oooooooooo
+			..ooooooooo.
 			............`,
 		chess.Bishop: `
+			............
 			.....oo.....
 			....o##o....
 			...o###xo...
@@ -178,7 +179,6 @@ var art = map[int]map[chess.PieceType]string{
 			...o####o...
 			....o##o....
 			...oxxxxo...
-			....o##o....
 			...o####o...
 			.oo######oo.
 			.oooooooooo.
@@ -197,61 +197,61 @@ var art = map[int]map[chess.PieceType]string{
 			.ooooo
 			......`,
 		chess.Queen: `
+			......
 			.....o
-			...o.#
-			o.o#o#
-			#oo#o#
-			o#####
-			o#####
+			.o..o#
+			.oo.o#
+			.o#oo#
+			.o##o#
 			.o####
-			.oxxxx
 			..o###
+			..oxxx
 			.o####
 			.ooooo
 			......`,
 		chess.King: `
-			....o#
+			......
+			....oo
+			...oo#
 			...o##
-			....o#
-			..ooo#
+			...oo#
+			.oooo#
 			.o##x#
 			.o###x
-			.o####
-			..oxxx
 			..o###
-			.o####
+			.oxxxx
 			.ooooo
 			......`,
 	},
 	10: {
 		chess.Pawn: `
 			.....
+			.....
 			...oo
 			..o##
 			..o##
-			...o#
 			...o#
 			..o##
 			.o###
 			.oooo
 			.....`,
 		chess.Knight: `
-			....o.o...
-			...o#o#o..
-			..o#####o.
-			.o#x####xo
-			o#######xo
-			o#x#o###xo
-			.oo.o###xo
-			..o######o
-			..oooooooo
+			..........
+			....oo....
+			...o##oo..
+			..o#x##xo.
+			.o#####xo.
+			.o#oo##xo.
+			..oo.o#xo.
+			...o####o.
+			..ooooooo.
 			..........`,
 		chess.Bishop: `
+			..........
 			....oo....
 			...o##o...
 			..o##x#o..
 			..o#x##o..
-			..o####o..
 			...o##o...
 			..oxxxxo..
 			.o######o.
@@ -269,25 +269,25 @@ var art = map[int]map[chess.PieceType]string{
 			.oooo
 			.....`,
 		chess.Queen: `
-			....o
-			o.o.#
-			#o#o#
-			o####
-			o####
+			.....
+			.#..#
+			.#o.#
+			.##o#
 			.o###
-			.oxxx
+			..o##
+			..oxx
 			.o###
 			.oooo
 			.....`,
 		chess.King: `
+			.....
 			...o#
 			..o##
 			...o#
 			.ooo#
-			o##x#
-			o###x
-			.o###
-			.oxxx
+			.o#x#
+			.o##x
+			..oxx
 			.oooo
 			.....`,
 	},
@@ -296,27 +296,27 @@ var art = map[int]map[chess.PieceType]string{
 	8: {
 		chess.Pawn: `
 			....
+			....
 			...#
-			..##
 			..##
 			...#
 			..##
 			.###
 			....`,
 		chess.Knight: `
-			....#...
-			...###..
-			..#x###.
+			........
+			...##...
+			..#x##..
 			.######.
 			.##.###.
-			...####.
+			...###..
 			..#####.
 			........`,
 		chess.Bishop: `
+			........
 			...##...
 			..##x#..
 			..#x##..
-			..####..
 			...##...
 			..####..
 			.######.
@@ -331,65 +331,65 @@ var art = map[int]map[chess.PieceType]string{
 			.###
 			....`,
 		chess.Queen: `
-			...#
-			#..#
-			##.#
-			####
+			....
+			.#..
+			.#.#
 			.###
 			..##
+			...#
 			.###
 			....`,
 		chess.King: `
+			....
+			...#
+			.###
+			...#
 			...#
 			..##
-			...#
-			##.#
-			####
-			.###
 			.###
 			....`,
 	},
 	6: {
 		chess.Pawn: `
 			...
+			...
 			..#
-			.##
 			..#
 			.##
 			...`,
 		chess.Knight: `
-			..##..
-			.#x##.
-			#####.
-			#.###.
+			......
+			...#..
 			.####.
+			.#.##.
+			..###.
 			......`,
 		chess.Bishop: `
+			......
 			..##..
-			.##x#.
-			.#x##.
+			..x#..
 			..##..
-			.####.
+			..##..
 			......`,
 		chess.Rook: `
+			...
 			.#.
 			.##
+			..#
 			.##
-			.##
-			###
 			...`,
 		chess.Queen: `
-			#.#
-			#.#
-			###
+			...
+			.#.
+			.#x
 			.##
-			.##
+			..#
 			...`,
 		chess.King: `
+			...
 			..#
 			.##
 			..#
-			###
 			.##
 			...`,
 	},

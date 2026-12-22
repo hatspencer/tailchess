@@ -272,6 +272,20 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+func TestBestWithout(t *testing.T) {
+	o := Options{Level: 8, Seed: 1, MaxNodes: 20_000}
+	g := game(t, "4k3/8/8/3q4/8/4N3/8/4K3 w - - 0 1")
+	m, with := best(t, New(), g, o)
+	other, without, err := BestWithout(context.Background(), g, m, o)
+	if err != nil || other == m || !g.Position().IsLegal(other) || without.Score > with.Score-500 {
+		t.Errorf("without %s: %s %+v %v, with it %+v", m.UCI(), other.UCI(), without, err, with)
+	}
+	g = game(t, "7k/8/8/8/8/8/6q1/7K w - - 0 1")
+	if _, _, err := BestWithout(context.Background(), g, g.Position().LegalMoves()[0], o); !errors.Is(err, ErrNoMove) {
+		t.Errorf("without the only move: %v", err)
+	}
+}
+
 func TestOddPositions(t *testing.T) {
 	e := New()
 	for _, fen := range []string{

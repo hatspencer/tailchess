@@ -116,6 +116,9 @@ func snapshot(s *store.Store, id string) (match.Snapshot, error) {
 	for c, tag := range []string{"White", "Black"} {
 		snap.Seats[c] = match.Seat{Name: plain.Name(tags.Get(tag))}
 	}
+	if day, err := time.ParseInLocation("2006.01.02", tags.Get("Date"), time.Local); err == nil {
+		snap.StartedAt = day
+	}
 	snap.Outcome = "a draw"
 	if w, ok := snap.Result.Winner(); ok {
 		snap.Outcome = snap.Seats[w].Name + " won"

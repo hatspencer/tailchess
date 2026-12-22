@@ -21,6 +21,9 @@
 *.out
 *.prof
 
+# Pictures that playtest/run.sh records with VHS.
+playtest/out/
+
 # Install records, in case an install ever targets a checkout.
 .version
 .repo

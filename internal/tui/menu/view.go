@@ -369,7 +369,7 @@ func (m *Model) itemText(it item) (label, hint string) {
 		if m.tournament() {
 			what = formatName(m.cfg.Format()) + " tournament, " + what
 		}
-		hint = what + "; only this machine can join until tailscale is up"
+		hint = what + "; this machine only for now"
 		if cmd, ok := m.joinCommand(); ok {
 			hint = what + "; friends join with " + cmd
 		}
@@ -789,9 +789,9 @@ func (m *Model) footer() string {
 	case m.screen == screenJoin:
 		keys = []string{"↑↓ move", "enter join", "s watch", "a address", "r look again", "? help", "esc back"}
 	case m.screen == screenContinue:
-		keys = []string{"↑↓ move", "enter continue", "x delete", "? help", "esc back"}
+		keys = []string{"↑↓ move", "enter continue", "h highlights", "x delete", "? help", "esc back"}
 	case m.screen == screenGames:
-		keys = []string{"↑↓ move", "enter review", "x delete", "? help", "esc back"}
+		keys = []string{"↑↓ move", "enter review", "h highlights", "x delete", "? help", "esc back"}
 	case m.screen == screenKeys:
 		keys = []string{"↑↓ scroll", "? launcher keys", "esc back"}
 	case m.screen == screenChangelog:
