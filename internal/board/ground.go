@@ -12,8 +12,8 @@ import (
 // grainStep is how much one level of the grain changes the colour of a square, and grainLevels
 // how many levels there are on each side of it. The grain must never compete with a highlight.
 const (
-	grainStep   = 0.017
-	grainLevels = 2
+	grainStep   = 0.024
+	grainLevels = 3
 	grainKinds  = 4 // how many different squares there are of each colour
 )
 
@@ -67,7 +67,10 @@ func (p *palette) grain(c col, n, kind int) []col {
 	for i := range shades {
 		shades[i] = shaded(c, grainStep*float64(i-grainLevels))
 	}
-	lit, dim := shaded(c, 0.09), shaded(c, -0.09)
+	// A square is a tile of its own: light on the two edges towards the light, and a joint in
+	// the shadow on the two others. A large tile has a softer second line inside the first.
+	lit, dim := shaded(c, 0.2), shaded(c, -0.26)
+	lit2, dim2 := shaded(c, 0.07), shaded(c, -0.09)
 	size := float64(n)
 	for y := range n {
 		for x := range n {
@@ -76,12 +79,20 @@ func (p *palette) grain(c col, n, kind int) []col {
 			bend := 0.12 * noise(u*1.6, v*1.2, uint64(kind)*7+1)
 			g := 0.65*noise(u*1.3, (v+bend)*7, uint64(kind)*7+2) + 0.35*noise(u*2.6, (v+bend)*16, uint64(kind)*7+3)
 			i := int(math.Floor((g-0.5)*2.6*(grainLevels+0.5)+0.5)) + grainLevels
+			// The pores: short dark strokes along the grain, a few to a square.
+			if n >= 16 && noise(u*3.1, (v+bend)*float64(n)*0.5, uint64(kind)*7+4) > 0.8 {
+				i -= 2
+			}
 			k := shades[min(max(i, 0), 2*grainLevels)]
 			switch {
-			case y == 0 || x == 0:
-				k = lit
 			case y == n-1 || x == n-1:
 				k = dim
+			case y == 0 || x == 0:
+				k = lit
+			case n >= 24 && (y == n-2 || x == n-2):
+				k = mix(k, dim2, 0.6)
+			case n >= 24 && (y == 1 || x == 1):
+				k = mix(k, lit2, 0.6)
 			}
 			out[y*n+x] = k
 		}
@@ -118,7 +129,7 @@ func (p *painter) frame(l Layout, pal *palette) {
 	x0, y0 := cellW*(l.X-frameW), cellH*(l.Y-frameH)
 	w, h := cellW*(8*l.SqW+2*frameW), cellH*(8*l.SqH+2*frameH)
 	in := cellW * frameW // the first pixel of the squares, across and down
-	dark, lit := shaded(pal.frame, -0.55), shaded(pal.frame, 0.16)
+	dark, lit := shaded(pal.frame, -0.7), shaded(pal.frame, 0.26)
 	for y := range h {
 		for x := range w {
 			c := pal.frame

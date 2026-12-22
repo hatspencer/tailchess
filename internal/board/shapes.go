@@ -34,6 +34,8 @@ type line struct {
 	width float64
 	// from is the smallest square, in pixels, with room for the line.
 	from int
+	// faint is how much of the body shows through the line, 0 to 1.
+	faint float64
 }
 
 type drawing struct {
@@ -67,12 +69,21 @@ func foot(half float64) []part {
 
 func withFoot(half float64, parts ...part) []part { return append(foot(half), parts...) }
 
+// withGroove adds the line that is cut around the plinth of a foot.
+func withGroove(half float64, lines ...line) []line {
+	f := func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
+	return append(lines, line{path: "M" + f(50-half+2.5) + " 88 L" + f(50+half-2.5) + " 88", width: 1.3, from: 32, faint: 0.5})
+}
+
 var drawings = [7]drawing{
 	chess.Pawn: {
 		parts: withFoot(28,
 			part{path: "M50 44 L43.5 44 C45 58 41 68 30 76 L50 76"},
 			ball(50, 49, 16, 4.5),
 			ball(50, 34, 15, 15),
+		),
+		lines: withGroove(28,
+			line{path: "M41 62 C46 64 54 64 59 62", width: 1.4, from: 32},
 		),
 	},
 	chess.Knight: {
@@ -81,17 +92,22 @@ var drawings = [7]drawing{
 				"C11 60 8 54 11 49 C15 42 21 37 24 29 C26 23 30 19 35 16 L36 5 C42 7 46 10 48 13 " +
 				"C67 16 81 33 81 58 C81 67 79 72 77 77 Z"},
 		),
-		lines: []line{
-			{path: "M33 29 L37 27.5", width: 5.5},
-			{path: "M16 53 L17 52", width: 3.2, from: 24},
-			{path: "M14 58.5 C19 58 23 56 26 53", width: 1.6, from: 24},
-			{path: "M45 49 C50 45 51 40 50 35", width: 2.4, from: 20},
-			{path: "M49 16 C62 23 69 38 68 58", width: 2.4, from: 20},
-			{path: "M60 20 C66 24 69 28 70 31", width: 1.5, from: 24},
-			{path: "M67 30 C72 34 74 38 75 42", width: 1.5, from: 24},
-			{path: "M69 41 C73 45 76 49 78 53", width: 1.5, from: 24},
-			{path: "M69 52 C73 55 76 59 78 63", width: 1.5, from: 24},
-		},
+		lines: withGroove(35,
+			line{path: "M33 29 L37 27.5", width: 5.5},
+			line{path: "M16 53 L17 52", width: 3.2, from: 20},
+			line{path: "M14 58.5 C19 58 23 56 26 53", width: 1.6, from: 20},
+			line{path: "M45 49 C50 45 51 40 50 35", width: 2.4, from: 20},
+			line{path: "M49 16 C62 23 69 38 68 58", width: 2.4, from: 20},
+			line{path: "M60 20 C66 24 69 28 70 31", width: 1.5, from: 24},
+			line{path: "M67 30 C72 34 74 38 75 42", width: 1.5, from: 24},
+			line{path: "M69 41 C73 45 76 49 78 53", width: 1.5, from: 24},
+			line{path: "M69 52 C73 55 76 59 78 63", width: 1.5, from: 24},
+			// The ear, the brow and the muscle of the cheek.
+			line{path: "M38 9 L39.5 17", width: 1.3, from: 32, faint: 0.3},
+			line{path: "M29 25 C32 22 37 22 40 24", width: 1.3, from: 32},
+			line{path: "M31 44 C36 44 40 41 42 36", width: 1.4, from: 32},
+			line{path: "M32 70 C44 67 62 67 74 70", width: 1.5, from: 32},
+		),
 	},
 	chess.Bishop: {
 		parts: withFoot(31,
@@ -100,14 +116,27 @@ var drawings = [7]drawing{
 			part{path: "M50 14 C41 20 29 31 29 43 C29 51 35 57 42 60 L50 60"},
 			ball(50, 11, 6, 6),
 		),
-		lines: []line{{path: "M65 24 L52 41", width: 4.5}},
+		lines: withGroove(31,
+			line{path: "M65 24 L52 41", width: 4.5},
+			line{path: "M33 50 C41 54.5 59 54.5 67 50", width: 1.5, from: 32},
+			line{path: "M40.5 68 C46 70 54 70 59.5 68", width: 1.4, from: 32},
+		),
 	},
 	chess.Rook: {
 		parts: withFoot(34,
 			part{path: "M50 34 L31 34 C33 52 32 66 26 77 L50 77"},
 			part{path: "M50 13 L43 13 L43 22 L33 22 L33 13 L20 13 L20 30 L28 39 L50 39"},
 		),
-		lines: []line{{path: "M24 30 L76 30", width: 1.8, from: 24}},
+		// The courses of the stone, and the joints from one course to the next.
+		lines: withGroove(34,
+			line{path: "M24 30 L76 30", width: 1.8, from: 20},
+			line{path: "M32.5 48 L67.5 48", width: 1.5, from: 32},
+			line{path: "M31.5 61 L68.5 61", width: 1.5, from: 32},
+			line{path: "M50 40 L50 47", width: 1.3, from: 32, faint: 0.3},
+			line{path: "M41 49 L41 60", width: 1.3, from: 32, faint: 0.3},
+			line{path: "M59 49 L59 60", width: 1.3, from: 32, faint: 0.3},
+			line{path: "M50 62 L50 73", width: 1.3, from: 32, faint: 0.3},
+		),
 	},
 	chess.Queen: {
 		parts: withFoot(35,
@@ -115,6 +144,13 @@ var drawings = [7]drawing{
 			part{path: "M50 18 L46.5 18 L41 42 L34 22 L28 23 L27 44 L15 31 L11 33 C17 43 23 51 26 60 L50 60"},
 			ball(50, 61, 25, 5),
 			ball(11, 30, 5.5, 5.5), ball(29.5, 20, 5.5, 5.5), ball(50, 15, 5.5, 5.5), ball(70.5, 20, 5.5, 5.5), ball(89, 30, 5.5, 5.5),
+		),
+		lines: withGroove(35,
+			line{path: "M24.5 51 C38 56 62 56 75.5 51", width: 1.5, from: 32},
+			line{path: "M36 68 C44 70.5 56 70.5 64 68", width: 1.4, from: 32},
+			line{path: "M50 27 L50 46", width: 1.3, from: 32, faint: 0.3},
+			line{path: "M34.5 31 L38 47", width: 1.3, from: 32, faint: 0.3},
+			line{path: "M65.5 31 L62 47", width: 1.3, from: 32, faint: 0.3},
 		),
 		// Five points of a crown need more pixels than this: three wide ones stand apart.
 		small: withFoot(35,
@@ -131,11 +167,12 @@ var drawings = [7]drawing{
 			part{path: "M50 37 C45 28 32 26 23 30 C12 36 17 48 30 60 L50 60"},
 			ball(50, 61, 25, 5),
 		),
-		lines: []line{
-			{path: "M50 39 L50 55", width: 2.4, from: 20},
-			{path: "M29 53 C21 45 22 38 30 35 C38 33 45 36 50 42", width: 1.5, from: 24},
-			{path: "M71 53 C79 45 78 38 70 35 C62 33 55 36 50 42", width: 1.5, from: 24},
-		},
+		lines: withGroove(35,
+			line{path: "M50 39 L50 55", width: 2.4, from: 20},
+			line{path: "M29 53 C21 45 22 38 30 35 C38 33 45 36 50 42", width: 1.5, from: 32},
+			line{path: "M71 53 C79 45 78 38 70 35 C62 33 55 36 50 42", width: 1.5, from: 32},
+			line{path: "M36 68 C44 70.5 56 70.5 64 68", width: 1.4, from: 32},
+		),
 	},
 }
 

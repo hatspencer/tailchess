@@ -18,6 +18,8 @@ const (
 	toneLight  // towards the light, upper left
 	toneShade  // away from it
 	toneDetail // a line inside the body (an eye, the cut of the mitre): dark on White, light on Black
+	toneGlint  // where the light comes back from the polish
+	toneDeep   // the side that no light reaches
 	tones
 )
 
@@ -40,6 +42,8 @@ func (s *sprite) flat(x, y, w, h int) tone {
 			p[t] += v / float32(w*h)
 		}
 	}
+	p[toneLight] += p[toneGlint]
+	p[toneShade] += p[toneDeep]
 	if p[toneNone] > 0.52 {
 		return toneNone
 	}
@@ -105,7 +109,7 @@ func rasterise(key shapeKey) *sprite {
 		parts = d.small
 	}
 
-	type point struct{ outline, light, shade, detail float32 }
+	type point struct{ outline, light, shade, detail, glint, deep float32 }
 	grid, whole := make([]point, m*m), make([]bool, m*m)
 	for _, pa := range parts {
 		in := fill(flatten(pa.path), m)
@@ -129,15 +133,20 @@ func rasterise(key shapeKey) *sprite {
 			nx, ny, nz := shade(i%m, i/m)
 			front := light[2]
 			v := nx*light[0] + ny*light[1] + nz*light[2] - front
+			// The light has steps, as on polished wood: a tone has an edge that the eye can find.
 			var q point
 			if v > 0 {
-				q.light = float32(min(1, 1.25*v/(1-front)))
+				a := v / (1 - front)
+				q.glint = float32(step(0.66, 0.9, a))
+				q.light = float32(step(0.14, 0.6, a)) * (1 - q.glint)
 			} else {
-				q.shade = float32(min(1, -1.15*v/front))
+				b := -v / front
+				q.deep = float32(step(0.85, 1.5, b))
+				q.shade = float32(step(0.1, 0.62, b)) * (1 - q.deep)
 			}
 			if seam > 0 && edge[i]*unit < seam {
-				q.outline = 0.35
-				q.light, q.shade = q.light*0.65, q.shade*0.65
+				const keep = 1 - seamInk
+				q = point{outline: seamInk, light: q.light * keep, shade: q.shade * keep, glint: q.glint * keep, deep: q.deep * keep}
 			}
 			grid[i] = q
 		}
@@ -154,7 +163,10 @@ func rasterise(key shapeKey) *sprite {
 		for y := max(0, int((lo.y-half)/unit)); y < min(m, int((hi.y+half)/unit)+1); y++ {
 			for x := max(0, int((lo.x-half)/unit)); x < min(m, int((hi.x+half)/unit)+1); x++ {
 				if whole[y*m+x] && distanceTo(path, (float64(x)+0.5)*unit, (float64(y)+0.5)*unit) < half {
-					grid[y*m+x] = point{detail: 1}
+					keep := float32(l.faint)
+					q := grid[y*m+x]
+					grid[y*m+x] = point{detail: 1 - keep, outline: q.outline * keep, light: q.light * keep,
+						shade: q.shade * keep, glint: q.glint * keep, deep: q.deep * keep}
 				}
 			}
 		}
@@ -181,7 +193,9 @@ func rasterise(key shapeKey) *sprite {
 			p[toneLight] += q.light * each
 			p[toneShade] += q.shade * each
 			p[toneDetail] += q.detail * each
-			p[toneBody] += (1 - q.outline - q.light - q.shade - q.detail) * each
+			p[toneGlint] += q.glint * each
+			p[toneDeep] += q.deep * each
+			p[toneBody] += (1 - q.outline - q.light - q.shade - q.detail - q.glint - q.deep) * each
 			p[toneNone] -= each
 		}
 	}
@@ -190,6 +204,15 @@ func rasterise(key shapeKey) *sprite {
 	}
 	s.blur()
 	return s
+}
+
+// seamInk is how much of the outline a seam between two parts has.
+const seamInk = 0.5
+
+// step goes from 0 at a to 1 at b, smooth at both ends.
+func step(a, b, v float64) float64 {
+	t := min(max((v-a)/(b-a), 0), 1)
+	return t * t * (3 - 2*t)
 }
 
 // blur makes the soft shadow from what the piece covers.
