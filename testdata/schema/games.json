@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tchess games --json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "command": {
+      "type": "string"
+    },
+    "dir": {
+      "type": "string"
+    },
+    "games": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "white": {
+            "type": "string"
+          },
+          "black": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "ply": {
+            "type": "integer"
+          },
+          "turn": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "vsBot": {
+            "type": "boolean"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ply",
+          "finished",
+          "vsBot",
+          "updated"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tournaments": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "winner": {
+            "type": "string"
+          },
+          "finished": {
+            "type": "boolean"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "players",
+          "round",
+          "rounds",
+          "finished",
+          "updated"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "dir",
+    "games",
+    "tournaments"
+  ],
+  "additionalProperties": false
+}

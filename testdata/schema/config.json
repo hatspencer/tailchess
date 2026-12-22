@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tchess config --json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "command": {
+      "type": "string"
+    },
+    "path": {
+      "type": "string"
+    },
+    "exists": {
+      "type": "boolean"
+    },
+    "values": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "set": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "env": {
+            "type": "string"
+          },
+          "default": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "boolean"
+          },
+          "help": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "value",
+          "set",
+          "source",
+          "origin",
+          "env",
+          "default",
+          "secret",
+          "help"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "problems": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "path",
+    "exists",
+    "values",
+    "problems"
+  ],
+  "additionalProperties": false
+}

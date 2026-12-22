@@ -1,0 +1,36 @@
+# The host build, named like the command. `go build -o tchess` refuses to overwrite a file that
+# is not an object file, so a committed script here would break the build outright.
+/tchess
+
+# Cross-compiled binaries from `./build.sh dist`. Nothing installs from them (install and
+# update build from source), and git would keep every copy forever. dist_test.go pins this.
+/dist/
+
+# A stray `go mod vendor` would make every later build read vendor/ instead of the module
+# cache. Ignored so it cannot be committed by accident; dist_test.go also fails if it exists.
+/vendor/
+
+# Build caches, should someone point TCHESS_GOCACHE or TCHESS_MODCACHE into the tree, and the
+# home directory a containerised test run may create when HOME is the working directory.
+/.gocache/
+/.cache/
+/.config/
+
+# Test and profiling output.
+*.test
+*.out
+*.prof
+
+# Install records, in case an install ever targets a checkout.
+.version
+.repo
+.branch
+
+# Local secrets and editor state.
+.env
+.env.*
+*.local
+.idea/
+.vscode/
+*.swp
+.DS_Store

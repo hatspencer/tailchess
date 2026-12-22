@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tchess keys --json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "command": {
+      "type": "string"
+    },
+    "keys": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "keys": {
+            "type": "string"
+          },
+          "does": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "keys",
+          "does"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "keys"
+  ],
+  "additionalProperties": false
+}

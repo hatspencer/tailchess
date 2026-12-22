@@ -1,0 +1,437 @@
+==== play
+
+  tchess play
+  Open the launcher: host, join, continue, or play solo
+
+  A bare tchess does the same. The launcher hosts and joins games, continues a saved
+  one, plays against the computer, and changes the settings. After a game it comes back.
+
+  Without a terminal, use the commands: host, join, solo and serve open a game, ls and
+  games print the lists.
+
+  Interactive: needs a terminal.
+
+==== host
+
+  tchess host
+  Host a game or a tournament on your tailnet
+
+  Opens the game and waits. The screen shows the command that a friend types to join.
+  Only machines on your tailnet can reach it. Each flag overrides a setting for this
+  game; without flags, the settings count.
+
+    tchess host                          with your settings
+    tchess host --time 3+2 --color white
+    tchess host --format swiss --bots 3
+    tchess host --resume 0abc            continue a saved game or tournament
+
+  The game is saved after each move. When you leave, it ends for everybody, and
+  --resume continues it. For a host without a player, use: tchess serve
+
+  Options
+    -m, --mode <mode>      Game mode: bullet, blitz, rapid, classical, untimed, custom
+    -t, --time <M+S>       Clock: minutes and seconds for each move, like 3+2
+        --color <color>    The host's side: white, black, random
+    -n, --name <name>      Your name in this game
+    -p, --port <port>      TCP port of the game
+    -f, --format <format>  What to host: single, roundrobin, knockout, swiss
+        --rounds <n>       Rounds of a swiss tournament; 0 counts from the players
+        --bots <n>         Computer players in a tournament
+        --bot              The computer plays the other side of a single game
+    -l, --level <n>        Strength of the computer, 1 to 8
+    -r, --resume <id>      Continue a saved game; the start of its id is enough
+
+  Interactive: needs a terminal.
+
+==== join
+
+  tchess join <address>
+  Join a game on your tailnet
+
+  The address is a machine on your tailnet, by name or by IP address. Add the port when
+  it is not 6464. When no seat is free, you watch.
+
+    tchess join box
+    tchess join 100.64.0.7:7000 --watch
+
+  When the connection breaks, or you leave by accident, join again: you get your seat
+  back. To see the games that are open: tchess ls
+
+  Options
+    -w, --watch        Only watch, also when a seat is free
+    -n, --name <name>  Your name in this game
+
+  Interactive: needs a terminal.
+
+==== solo
+
+  tchess solo
+  Play against the computer
+
+  The computer has eight levels. The game needs no network, and nobody can join it. For
+  a game against the computer that friends can watch, use: tchess host --bot
+
+    tchess solo --level 5 --color black
+    tchess solo --mode untimed
+
+  The game is saved after each move, and --resume continues it.
+
+  Options
+    -l, --level <n>      Strength of the computer, 1 to 8
+        --color <color>  Your side: white, black, random
+    -m, --mode <mode>    Game mode: bullet, blitz, rapid, classical, untimed, custom
+    -t, --time <M+S>     Clock: minutes and seconds for each move, like 3+2
+    -n, --name <name>    Your name in this game
+    -r, --resume <id>    Continue a saved game; the start of its id is enough
+
+  Interactive: needs a terminal.
+
+==== serve
+
+  tchess serve
+  Host a game without a screen, for others to play
+
+  Runs the game for players who join from other machines, and prints one line for each
+  event. The first player who joins is the host: --color is the side of that player, and
+  that player starts a tournament.
+
+    tchess serve --time 5+3
+    tchess serve --format knockout --bots 2
+
+  Ctrl-C or SIGTERM stops it. The game is saved, and --resume continues it.
+
+  Options
+    -m, --mode <mode>      Game mode: bullet, blitz, rapid, classical, untimed, custom
+    -t, --time <M+S>       Clock: minutes and seconds for each move, like 3+2
+        --color <color>    The host's side: white, black, random
+    -p, --port <port>      TCP port of the game
+    -f, --format <format>  What to host: single, roundrobin, knockout, swiss
+        --rounds <n>       Rounds of a swiss tournament; 0 counts from the players
+        --bots <n>         Computer players in a tournament
+        --bot              The computer plays the other side of a single game
+    -l, --level <n>        Strength of the computer, 1 to 8
+    -r, --resume <id>      Continue a saved game; the start of its id is enough
+
+==== ls
+
+  tchess ls
+  List the games on your tailnet
+
+  Asks this machine and each peer that is online. A game on another port than yours
+  does not show: give its port with --port.
+
+  Options
+    -p, --port <port>  TCP port of the game
+
+  Supports --json: one document on stdout (see: tchess schema ls).
+
+==== games
+
+  tchess games
+  List your saved games and tournaments
+
+    tchess games                 the list, the newest first
+    tchess games export <id>     the moves as PGN, on stdout
+    tchess games delete <id>     remove one
+
+  The start of an id is enough. To continue an unfinished one: tchess host --resume <id>,
+  or tchess solo --resume <id> against the computer.
+
+  Supports --json: one document on stdout (see: tchess schema games).
+
+==== keys
+
+  tchess keys
+  The keys of the game and of the tournament lobby
+
+  In a game, ? shows the same list.
+
+  Supports --json: one document on stdout (see: tchess schema keys).
+
+==== frame
+
+  tchess frame [view]
+  Print one still frame of a screen, with example data
+
+  Without a view, it prints the names of the views.
+
+    tchess frame game --width 120 --height 40
+    tchess frame menu-host --theme midnight
+
+  view:
+    game  black  start  waiting  pick  typing  history  check  low  offer  chat  promotion  resign  leave  over  draw  lost  watch  keys  gathering  lobby  break  winner  lobby-keys  menu  menu-host  menu-join  menu-continue  menu-solo  menu-settings  menu-keys  menu-games  menu-changelog  menu-doctor  menu-help  menu-splash  menu-uninstall
+
+  Options
+        --width <n>   Columns; the terminal's, else 100
+        --height <n>  Rows; the terminal's, else 30
+        --at <ms>     The moment of the animation, after the last move
+
+==== setup
+
+  tchess setup
+  First-run wizard: answer a few questions, save once
+
+  Asks for each setting in turn, offering what you have now as the default, so
+  pressing Enter throughout keeps everything. Nothing is written until the end:
+  Ctrl-C at any point leaves the file as it was.
+
+  It asks for your name, the game mode and time you usually play, the colour
+  theme and the animations. You can play without it: every setting has a default.
+
+  Re-run it any time. For one setting at a time use: tchess config set
+
+  Interactive: needs a terminal.
+
+==== doctor
+
+  tchess doctor
+  Check this machine and explain anything wrong
+
+  Runs every check and prints one line per finding:
+
+    ● pass    ● warn    ● fail    ○ skipped (did not run, which is not a pass)
+
+  Problems carry a hint and, where there is one, the exact command that fixes
+  them. Only a failed check makes the exit code non-zero; warnings never do.
+  --quiet prints only what needs attention; --json emits the same findings.
+
+    tchess doctor
+    tchess doctor --quiet --offline
+
+  Options
+        --offline  Skip the checks that need the network
+
+  Supports --json: one document on stdout (see: tchess schema doctor).
+
+==== guide
+
+  tchess guide [topic]
+  Read the manual in the terminal
+
+  tchess guide                 the whole manual, paged when it is taller than the terminal
+  tchess guide --list          the topics, numbered
+  tchess guide <topic>         one topic, by number or name; a prefix or a word will do
+  tchess guide --raw [topic]   the Markdown as written, for a pipe or an editor
+
+  A long page goes through $PAGER, else less -R. Set NO_PAGER or TCHESS_NO_PAGER to print it
+  straight to the terminal.
+
+  topic (other values work too):
+    getting-started  configuration  updating  playing-over-the-tailnet  game-modes-and-clocks  tournaments  saved-games
+
+  Options
+    -l, --list  The topics, numbered
+        --raw   The Markdown as written
+
+==== help
+
+  tchess help [command]
+  List the commands, or explain one
+
+  With no argument, lists every command by group with the global flags.
+  With a command name, prints its usage, options and the values it accepts.
+
+    tchess help config
+    tchess config --help      the same
+
+  command (other values work too):
+    completion  config  doctor  frame  games  guide  help  host  install  join  keys  ls  play  prompt  purge  schema  serve  setup  solo  update  version
+
+==== config
+
+  tchess config [verb] [key]
+  Show, get, set or edit settings
+
+  tchess config                   every setting, its value and where it came from
+  tchess config get <key>         one value, bare, for scripts
+  tchess config set <key> <value> write it to the file
+  tchess config unset <key>       remove it; the default applies again
+  tchess config edit              open the file in $VISUAL or $EDITOR
+  tchess config path              print the file's location
+
+  Precedence, highest first: a flag, the environment (TCHESS_NAME and so on),
+  the file, the built-in default. What each key does: tchess guide configuration
+
+  verb:
+    show  get  set  unset  edit  path
+
+  key:
+    name  mode  time  color  bot_level  format  rounds  bots  port  autosave  board_theme  pieces  sound  splash  theme  animations  fps  autoupdate  branch
+
+  Supports --json: one document on stdout (see: tchess schema config).
+
+==== completion
+
+  tchess completion <shell>
+  Print or install shell completion
+
+  tchess completion bash            print the bash script
+  tchess completion zsh             the same script, loaded through bashcompinit
+  tchess completion fish            print the fish script
+  tchess completion install <shell> write it where that shell looks
+
+  `tchess install` already wires bash and zsh completion; this is for
+  running from a checkout, for fish, or for putting it somewhere else:
+
+    tchess completion bash > /etc/bash_completion.d/tchess
+
+  shell:
+    bash  zsh  fish
+
+==== schema
+
+  tchess schema [command]
+  Print the JSON Schema of a command's --json output
+
+  Every command that supports --json prints one object with two fields in common:
+  "schemaVersion" (bumped on any incompatible change) and "command". The rest is
+  described by the schema printed here, generated from the Go type that is encoded,
+  so it cannot fall out of step with the output.
+
+  With no argument, lists the commands that have one.
+
+  command:
+    config  doctor  games  keys  ls  version
+
+==== prompt
+
+  tchess prompt
+  A segment for your shell prompt
+
+  Prints "tchess ↑" when an update is waiting, "tchess !" when the branch it
+  follows is gone, and nothing otherwise. It reads the answer the last update check
+  cached: no network, no terminal queries, nothing printed on error.
+
+  bash (~/.bashrc):
+    PS1='$(tchess prompt --shell bash)'"$PS1"
+  zsh (~/.zshrc):
+    setopt prompt_subst; PROMPT='$(tchess prompt --shell zsh)'"$PROMPT"
+  fish (~/.config/fish/functions/fish_prompt.fish, inside fish_prompt):
+    tchess prompt --shell fish
+
+  The segment ends with a space when it is not empty, so it can go in front of
+  the rest of the prompt as is. NO_COLOR or --no-color drops the colour.
+
+  Options
+        --shell <name>  Colour for this shell's prompt: bash, zsh, fish (default plain, no colour)
+
+==== version
+
+  tchess version
+  Show the build and whether an update is available
+
+  Prints the commit this binary was built from, where it runs from, and whether
+  the branch it follows has moved on. The check asks the source repository with
+  git, at most a few seconds; --offline skips it.
+
+  The version is stamped into the binary at build time, so a copied binary still
+  knows what it is: the commit, the newest release tag it contains and the commit's
+  date (not the build's, so two builds of one commit are identical). A build
+  without the stamp reports "dev".
+
+    tchess version
+    tchess version --json --offline
+
+  Options
+        --offline  Do not ask the source repository about updates
+
+  Supports --json: one document on stdout (see: tchess schema version).
+
+==== install
+
+  tchess install
+  Install this binary for your user and put it on PATH
+
+  tchess install          install or refresh this binary at ~/.tchess
+  tchess install -f       reinstall even when the version is unchanged
+  tchess install --no-rc  do not touch any shell rc file
+
+  What it does:
+    copies this binary to ~/.tchess/tchess
+    symlinks ~/.local/bin/tchess into your PATH
+    writes ~/.tchess/tchess-completion.bash and sources it from your rc files
+    records the git origin so 'tchess update' knows where to pull from
+    records the commit it was installed from, for the update check
+    records the branch 'tchess update -b' asked for, so later updates follow it
+    records the commit 'tchess update -c' pinned to, so later updates stay on it
+
+  What it never touches: ~/.config/tchess. If ~/.local/bin is not on your PATH it
+  tells you exactly what to add.
+
+  Overrides: TCHESS_PREFIX, TCHESS_BIN_DIR, TCHESS_NO_RC=1.
+
+  Options
+    -f, --force  Reinstall even when the version is unchanged
+        --no-rc  Do not touch any shell rc file
+
+==== update
+
+  tchess update
+  Update to the latest build of the branch you follow
+
+  tchess update                update if the branch this install follows has moved on
+  tchess update -f             rebuild and reinstall from main, even if already up to date
+  tchess update -b <branch>    install that branch, and keep following it
+  tchess update -c <commit>    install that commit of main, and stay pinned to it
+
+  It shallow-clones the tool's repository into a unique ~/.cache/tchess-update-*,
+  checks out its submodules shallowly, builds the clone with the clone's own build.sh,
+  and runs the freshly built binary's own install, so an update also picks up changes
+  to the installer itself. The scratch tree is removed afterwards.
+
+  Normally the clone is of main. -b clones a branch instead, to try a change before it
+  is merged, and remembers it in ~/.tchess/.branch: from then on a plain
+  'tchess update' follows that branch and 'tchess version' compares against it.
+  -b always reinstalls. 'tchess update -f' returns to main and forgets the branch.
+
+  -c installs one commit of main, older or newer than this one (7 to 40 hex digits,
+  never a branch or tag name): to find the commit that broke something, or to stay on
+  a known good build. It fetches main's history without file contents to find and
+  check the commit, and pins the install to it in ~/.tchess/.pin. A plain
+  'tchess update' then stays, 'tchess version' does not ask the remote, and
+  nothing updates it in the background. -c with another commit moves the pin; -f or -b
+  removes it.
+
+  The binary is built in a container, Docker or Podman, by the clone's build.sh. That is
+  the only route: a Go toolchain installed here is not used even if you have one, so
+  everyone updating to a commit gets the same binary. Docker or Podman is therefore a
+  requirement of updating. Dependencies come from the module cache build.sh mounts.
+
+  It never touches ~/.config/tchess. The remote comes from ~/.tchess/.repo,
+  recorded at install time from the checkout's origin, so a fork updates from the fork;
+  without one it is the repository the tool declares. Override with TCHESS_REPO.
+
+  One update runs at a time, under a lock in ~/.cache/tchess. Ctrl-C stops it
+  cleanly and leaves the previous version in place. After installing it lists the
+  commits it brought in, and any submodule bump.
+
+  Options
+    -f, --force            Rebuild from the default branch even if up to date
+    -b, --branch <branch>  Install that branch, and keep following it
+    -c, --commit <commit>  Install that commit of the default branch, and stay pinned to it
+
+==== purge
+
+  tchess purge
+  Uninstall, keeping your configuration unless asked
+
+  Removes the install tree, the PATH symlink and the completion lines from your shell
+  rc files.
+
+  It asks separately before removing your configuration, and keeps it by default.
+
+  It refuses to delete a git checkout: if this binary is running from a build tree
+  rather than from ~/.tchess, the tree is your own work and is left alone. That is
+  what makes purge safe to run straight out of a clone.
+
+  It keeps your saved games too, unless --all is given or you say so when it asks.
+
+  Off a terminal it needs --yes, and then keeps the configuration and the games unless
+  --all is given too: a script cannot delete your settings by answering a question it
+  never saw.
+
+  Options
+        --all  Also remove your configuration, cache and saved games
+
+  Changes things: asks first on a terminal; elsewhere needs --yes.
+

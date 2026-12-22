@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tchess version --json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "command": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "version": {
+      "type": "string"
+    },
+    "release": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string"
+    },
+    "stamped": {
+      "type": "string"
+    },
+    "goVersion": {
+      "type": "string"
+    },
+    "os": {
+      "type": "string"
+    },
+    "arch": {
+      "type": "string"
+    },
+    "installed": {
+      "type": "boolean"
+    },
+    "root": {
+      "type": "string"
+    },
+    "update": {
+      "type": "object",
+      "properties": {
+        "checked": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "repo": {
+          "type": "string"
+        },
+        "branch": {
+          "type": "string"
+        },
+        "pin": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "remote": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "checked"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "name",
+    "version",
+    "release",
+    "date",
+    "stamped",
+    "goVersion",
+    "os",
+    "arch",
+    "installed",
+    "root",
+    "update"
+  ],
+  "additionalProperties": false
+}

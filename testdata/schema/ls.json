@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tchess ls --json",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer"
+    },
+    "command": {
+      "type": "string"
+    },
+    "port": {
+      "type": "integer"
+    },
+    "warning": {
+      "type": "string"
+    },
+    "games": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "self": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "white": {
+            "type": "string"
+          },
+          "black": {
+            "type": "string"
+          },
+          "players": {
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "ply": {
+            "type": "integer"
+          },
+          "round": {
+            "type": "integer"
+          },
+          "rounds": {
+            "type": "integer"
+          },
+          "spectators": {
+            "type": "integer"
+          },
+          "seatFree": {
+            "type": "boolean"
+          },
+          "pingMs": {
+            "type": "number"
+          },
+          "path": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "address",
+          "self",
+          "players",
+          "ply",
+          "spectators",
+          "seatFree",
+          "pingMs"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "command",
+    "port",
+    "games"
+  ],
+  "additionalProperties": false
+}
