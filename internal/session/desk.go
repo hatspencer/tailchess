@@ -10,13 +10,14 @@ import (
 
 	"tailchess/internal/tui/game"
 	"tailchess/internal/tui/menu"
+	"tailchess/internal/tui/showreel"
 )
 
 // slowOpen is how long a game may take to open before the launcher says that it waits.
 const slowOpen = 150 * time.Millisecond
 
-// desk is the one program of the launcher. It owns the launcher and, while a game is open, the
-// screen of that game. The terminal thus stays in the alternate screen between the two.
+// desk is the one program of the launcher. It owns the launcher and, while a game or a reel is
+// open, the screen of that. The terminal thus stays in the alternate screen between the two.
 //
 // The screen in front is the child. The desk wraps each command of a child with the generation
 // of that child (guard), and drops the messages of an older one. A tea.Quit of a child ends the
@@ -25,8 +26,9 @@ type desk struct {
 	l *launch
 
 	menu  *menu.Model
-	game  *game.Model // nil while the launcher is in front
-	child int         // the generation of the child in front
+	game  *game.Model // nil while the launcher or a reel is in front
+	reel  *showreel.Model
+	child int // the generation of the child in front
 	size  tea.WindowSizeMsg
 	blur  bool
 
@@ -61,7 +63,7 @@ func newDesk(l *launch) *desk {
 
 func (d *desk) newMenu() {
 	d.child++
-	d.game, d.table, d.closing = nil, nil, false
+	d.game, d.reel, d.table, d.closing = nil, nil, nil, false
 	d.menu = menu.New(menu.Options{Cfg: d.l.cfg, Session: d.l.sess, Scan: Scan, Saved: SavedGames,
 		DeleteSaved: Delete, Notice: d.l.notice, NoticeBad: d.l.bad})
 	d.l.notice, d.l.bad = "", false
@@ -69,8 +71,11 @@ func (d *desk) newMenu() {
 
 // front is the child that has the screen.
 func (d *desk) front() tea.Model {
-	if d.game != nil {
+	switch {
+	case d.game != nil:
 		return d.game
+	case d.reel != nil:
+		return d.reel
 	}
 	return d.menu
 }
@@ -165,6 +170,17 @@ func (d *desk) showMenu() tea.Cmd {
 
 // childQuit is the end of the child in front.
 func (d *desk) childQuit() tea.Cmd {
+	if d.reel != nil {
+		out := d.reel.Outcome()
+		if out.Quit {
+			d.interrupted = true
+			return tea.Quit
+		}
+		if out.Err != nil {
+			d.l.say(out.Err)
+		}
+		return d.showMenu()
+	}
 	if d.game == nil {
 		return d.do(d.menu.Action())
 	}
@@ -201,6 +217,11 @@ func (d *desk) do(act menu.Action) tea.Cmd {
 		return d.open("opening "+act.SavedID, func(ctx context.Context) (*Table, error) { return Resume(ctx, cfg, act.SavedID) })
 	case menu.Review:
 		return d.open("opening "+act.SavedID, func(context.Context) (*Table, error) { return Review(act.SavedID) })
+	case menu.Highlights:
+		// The reel reads the game and looks for the moves itself, off the update loop.
+		d.reel = showreel.New(savedReel(d.l.ctx.Ctx, cfg, act.SavedID))
+		d.child++
+		return d.start()
 	}
 	d.act = act
 	return tea.Quit

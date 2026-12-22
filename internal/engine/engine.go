@@ -108,6 +108,14 @@ func Best(ctx context.Context, g *chess.Game, o Options) (chess.Move, Info, erro
 	return e.Best(ctx, g, o)
 }
 
+// BestWithout is Best as if the move skip was not legal: what else the side to move has. It
+// does not use the opening table. It returns ErrNoMove when skip is the only legal move.
+func BestWithout(ctx context.Context, g *chess.Game, skip chess.Move, o Options) (chess.Move, Info, error) {
+	e := engines.Get().(*Engine)
+	defer engines.Put(e)
+	return e.best(ctx, g, &skip, o)
+}
+
 type rootMove struct {
 	move  chess.Move
 	score int // -infinity when the search only showed that the move is outside the margin
@@ -116,11 +124,19 @@ type rootMove struct {
 
 // Best is the package's Best on this engine's memory. One call at a time.
 func (e *Engine) Best(ctx context.Context, g *chess.Game, o Options) (chess.Move, Info, error) {
+	return e.best(ctx, g, nil, o)
+}
+
+// best is Best, without the move skip unless that is nil.
+func (e *Engine) best(ctx context.Context, g *chess.Game, skip *chess.Move, o Options) (chess.Move, Info, error) {
 	start := time.Now()
 	n := clampLevel(o.Level)
 	lv := levels[n]
 	pos := g.Position()
 	legal := pos.LegalMoves()
+	if skip != nil {
+		legal = slices.DeleteFunc(legal, func(m chess.Move) bool { return m == *skip })
+	}
 	if len(legal) == 0 {
 		return chess.Move{}, Info{}, ErrNoMove
 	}
@@ -134,7 +150,7 @@ func (e *Engine) Best(ctx context.Context, g *chess.Game, o Options) (chess.Move
 	// the same lot.
 	rng := rand.New(rand.NewPCG(o.Seed, pos.Hash()))
 
-	if lv.book {
+	if lv.book && skip == nil {
 		if m, ok := bookMove(&pos, rng); ok {
 			return m, Info{PV: []chess.Move{m}, Time: time.Since(start)}, nil
 		}

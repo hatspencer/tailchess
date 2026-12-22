@@ -583,6 +583,9 @@ func (m *Model) key(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case screenJoin:
 		return m.joinKey(name)
 	case screenContinue, screenGames:
+		if name == "h" {
+			return m.highlights()
+		}
 		if name == "x" || name == "delete" {
 			list := m.savedFor(m.screen)
 			if at := m.cur[m.screen]; at < len(list) && m.o.DeleteSaved != nil {
@@ -896,6 +899,21 @@ func (m *Model) joinKey(name string) (tea.Model, tea.Cmd) {
 		}
 	case "space":
 		return m.activate()
+	}
+	return m, nil
+}
+
+// highlights plays the best moves of the picked game.
+func (m *Model) highlights() (tea.Model, tea.Cmd) {
+	list, at := m.savedFor(m.screen), m.cur[m.screen]
+	switch {
+	case at >= len(list):
+	case tournament(list[at].Format):
+		m.say(true, "a tournament has no highlights, only a game has")
+	case list[at].Ply == 0:
+		m.say(true, "this game has no moves yet")
+	default:
+		return m.leave(Action{Kind: Highlights, SavedID: list[at].ID})
 	}
 	return m, nil
 }

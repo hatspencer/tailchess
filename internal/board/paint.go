@@ -198,16 +198,17 @@ func (p *painter) square(s *Scene, l Layout, pal *palette, sq chess.Square) {
 
 	r := l.Rect(sq)
 	n := r.W
-	x0, y0 := r.X, 2*r.Y
+	x0, y0 := r.X, 2*r.Y-l.raise()
 	glow := 0.0
 	if m.cursor {
 		glow = 0.7 + 0.3*s.breath(cursorPeriod)
 	}
-	if m.cursor && n < 4 {
+	framed := n >= 4 && y0 >= 0
+	if m.cursor && !framed {
 		// No room for a frame: the whole square is the cursor.
 		c = mix(c, pal.cursor, glow)
 	}
-	for y := range n {
+	for y := max(-y0, 0); y < n; y++ {
 		row := p.px[(y0+y)*p.w+x0:][:n]
 		for x := range row {
 			row[x] = c
@@ -216,7 +217,7 @@ func (p *painter) square(s *Scene, l Layout, pal *palette, sq chess.Square) {
 	if m.target > 0 {
 		p.target(l, pal, m, r, c)
 	}
-	if m.cursor && n >= 4 {
+	if m.cursor && framed {
 		edge := mix(c, pal.cursor, glow)
 		t := 1 + n/16
 		for y := range n {
@@ -231,7 +232,7 @@ func (p *painter) square(s *Scene, l Layout, pal *palette, sq chess.Square) {
 
 // target marks a square a piece may go to: a dot in the middle, or corners around a piece.
 func (p *painter) target(l Layout, pal *palette, m *marks, r Rect, under col) {
-	n, x0, y0 := r.W, r.X, 2*r.Y
+	n, x0, y0 := r.W, r.X, 2*r.Y-l.raise()
 	switch {
 	case n < 6 && m.capture:
 		for y := range n {

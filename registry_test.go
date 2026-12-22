@@ -24,6 +24,7 @@ var commands = []string{
 	"games",
 	"guide",
 	"help",
+	"highlights",
 	"host",
 	"install",
 	"join",
@@ -41,7 +42,7 @@ var commands = []string{
 }
 
 // writers are the commands declared Writes: the dispatcher confirms before running them.
-var writers = []string{"games-delete", "purge"}
+var writers = []string{"games-delete", "highlights-export", "purge"}
 
 const (
 	summaryBudget = 60

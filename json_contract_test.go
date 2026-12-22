@@ -3,27 +3,64 @@
 // HTML-escape. Run against the real commands, offline.
 //
 // Adapting the template: give a new JSON command an invocation in jsonRuns that needs no
-// network and no prior state.
+// network. A command that needs a saved game gets the one of saveOpera.
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	highlightscmd "tailchess/cmd/highlights"
 	"tailchess/internal/app"
 	"tailchess/internal/cli"
+	"tailchess/internal/highlights"
+	"tailchess/internal/kit/tool"
+	"tailchess/internal/match"
+	"tailchess/internal/reel"
+	"tailchess/internal/session"
 )
 
-// jsonRuns is how each JSON command is invoked here.
+// jsonRuns is how each JSON command is invoked here. The saved game is that of saveOpera.
 var jsonRuns = map[string][]string{
-	"config":  {"config", "show"},
-	"doctor":  {"doctor", "--offline"},
-	"games":   {"games"},
-	"keys":    {"keys"},
-	"ls":      {"ls", "--port", "1024"},
-	"version": {"version", "--offline"},
+	"config":            {"config", "show"},
+	"doctor":            {"doctor", "--offline"},
+	"games":             {"games"},
+	"highlights":        {"highlights", "0opera1"},
+	"highlights-export": {"highlights", "export", "0opera1", "--out", "reel.gif", "--yes"},
+	"keys":              {"keys"},
+	"ls":                {"ls", "--port", "1024"},
+	"version":           {"version", "--offline"},
+}
+
+// saveOpera saves a game in a data directory of the test. The search for its best moves is
+// short, and nothing records them.
+func saveOpera(t *testing.T) {
+	t.Helper()
+	b, err := os.ReadFile("cmd/highlights/testdata/0opera1.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := t.TempDir()
+	t.Setenv(tool.Env("DATA_DIR"), data)
+	if err := os.MkdirAll(filepath.Join(data, "games"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "games", "0opera1.json"), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	find, recorder := session.FindHighlights, highlightscmd.Recorder
+	t.Cleanup(func() { session.FindHighlights, highlightscmd.Recorder = find, recorder })
+	session.FindHighlights = func(ctx context.Context, s match.State, o highlights.Options) ([]highlights.Moment, error) {
+		o.Nodes = 1000
+		return find(ctx, s, o)
+	}
+	highlightscmd.Recorder.Available = func() (string, bool) { return "vhs", true }
+	highlightscmd.Recorder.Export = func(context.Context, reel.TapeOptions, io.Writer, io.Writer) error { return nil }
 }
 
 func TestEveryJSONCommandHasAnInvocation(t *testing.T) {
@@ -35,6 +72,7 @@ func TestEveryJSONCommandHasAnInvocation(t *testing.T) {
 }
 
 func TestEveryJSONCommandEmitsOneEnvelope(t *testing.T) {
+	saveOpera(t)
 	for name, args := range jsonRuns {
 		r := runTool(t, append(args, "--json")...)
 		// doctor may exit 1 on a machine where a check fails; the document must still be valid.

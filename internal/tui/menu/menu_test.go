@@ -654,6 +654,33 @@ func TestSavedGames(t *testing.T) {
 	r.shows("not deleted: read-only disk", "Ada vs Grace")
 }
 
+func TestHighlightsOfASavedGame(t *testing.T) {
+	r := newRig(t, Options{})
+	r.choose(itemContinue)
+	r.shows("h highlights")
+	r.keys("h")
+	r.left(Action{Kind: Highlights, SavedID: "a"})
+
+	r = newRig(t, Options{Saved: func() ([]Saved, error) {
+		return []Saved{{ID: "b", White: "Ada", Black: "Grace"}}, nil
+	}})
+	r.choose(itemContinue).keys("h")
+	r.shows("this game has no moves yet")
+
+	r = newRig(t, Options{})
+	r.choose(itemContinue)
+	for i, g := range r.m.savedFor(screenContinue) {
+		if tournament(g.Format) {
+			r.m.cur[screenContinue] = i
+		}
+	}
+	r.keys("h")
+	r.shows("a tournament has no highlights")
+	if r.quit {
+		t.Error("the launcher closed")
+	}
+}
+
 func TestSplash(t *testing.T) {
 	r := newRig(t, Options{})
 	r.m.splash, r.m.started, r.m.now = true, time.Now(), time.Now()

@@ -496,6 +496,12 @@ func TestSpritesAreDrawings(t *testing.T) {
 			if sa == nil {
 				t.Fatalf("no %v at %d", a.Letter(), n)
 			}
+			for i := range n {
+				if sa.at(i, 0)|sa.at(i, n-1)|sa.at(0, i)|sa.at(n-1, i) != toneNone {
+					t.Errorf("%d: %s touches the edge of its square", n, a.Letter())
+					break
+				}
+			}
 			for b := a + 1; b <= chess.King; b++ {
 				diff := 0
 				for i, tn := range sprites[n][b].px {
@@ -512,6 +518,33 @@ func TestSpritesAreDrawings(t *testing.T) {
 		checkFrame(t, "sprite", Sprite(chess.NewPiece(chess.White, chess.Queen), n/2, Classic, true), n, n/2)
 		colour(t, "none")
 		checkFrame(t, "letter", Sprite(chess.NewPiece(chess.White, chess.Queen), n/2, Classic, true), n, n/2)
+	}
+}
+
+// On squares of two rows the character is in the middle of its square, and of the cursor frame.
+func TestCharacterIsInTheMiddleOfItsSquare(t *testing.T) {
+	colour(t, "truecolor")
+	s := NewScene(fen(startFEN))
+	s.Cursor = sq("e4")
+	const w, h = 34, 19
+	Render(s, w, h)
+	l := s.Layout(w, h)
+	for _, name := range []string{"a8", "h1", "e4"} {
+		r := l.Rect(sq(name))
+		x, y := r.X+1, 2*r.Y-1
+		at := func(dx, dy int) col { return shared.px[(y+dy)*w+x+dx] }
+		if at(0, 1) != at(0, 2) || at(1, 1) != at(0, 1) || at(0, 0) != at(0, 3) {
+			t.Errorf("the square %s is not even around its character", name)
+		}
+		if framed := at(0, 0) != at(0, 1); framed != (name == "e4") {
+			t.Errorf("the square %s has a frame: %v", name, framed)
+		}
+	}
+	// Without a row above the board, the cursor on the top row fills its square.
+	s.Cursor = sq("a8")
+	Render(s, 34, 17)
+	if x := s.Layout(34, 17).X; shared.px[x] != shared.px[x+1] || shared.px[x] == shared.px[x+8] {
+		t.Error("the cursor does not fill a8")
 	}
 }
 

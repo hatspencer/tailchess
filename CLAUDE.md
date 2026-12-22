@@ -30,6 +30,7 @@ intend to change the help or a JSON document. Read the diff.
 | `internal/doctor/` | the checks of `tchess doctor` |
 | `internal/kit/` | reusable packages (ui, shell, registry, secrets, install, ...); tool-neutral |
 | `docs/guide/` | the manual, compiled into the binary (`tchess guide`); one Markdown file for each topic |
+| `playtest/` | the VHS tapes and the script that records them; see "Seeing the screens (VHS)" |
 
 Keep `internal/kit` free of all that is specific to this tool. It reads the name and the
 environment-variable prefix of the tool through `internal/kit/tool`, never from a literal.
@@ -129,6 +130,26 @@ secret. The support for secrets in `internal/config` and `internal/kit/secrets` 
 - `release_test.go` pins release binaries: `Releases` in `internal/app/identity.go` and
   `RELEASES_DEFAULT` in `install.sh` have the same address (the two are empty for a tool that
   is built from source), and `install.sh` runs only a download whose checksum agrees.
+
+## Seeing the screens (VHS)
+
+[VHS](https://github.com/charmbracelet/vhs) types the keys of a tape into a hidden terminal and
+takes pictures. Use it when you change a screen, its colours or an animation.
+
+```sh
+playtest/run.sh             # build, then record each tape
+playtest/run.sh solo small  # some tapes
+playtest/run.sh --list      # the names of the tapes
+```
+
+- Read the PNG files in `playtest/out/`. The comment at the top of a tape says what each file shows.
+- A tape is not a test. `./build.sh check` never needs VHS, and no test compares a picture.
+- The script uses `vhs` from the PATH, or a pinned container image. It installs nothing.
+- A tape runs in a scratch home. Use only invented names and data in a tape.
+- Add a tape in `playtest/tapes/` for a new screen. Set the window with `Set Columns` and `Set Rows`.
+- Wait for text on the screen with `Wait+Screen /text/`. Do not guess the time with `Sleep`.
+- Put `Sleep 200ms` after each `Screenshot`. Without it, the picture can show the next key.
+- `playtest/peer.sh` is the second player of a network game in a tape.
 
 ## Do not
 

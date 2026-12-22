@@ -92,6 +92,8 @@ const (
 	Resume
 	// Review opens the finished saved game Action.SavedID.
 	Review
+	// Highlights plays the best moves of the saved game Action.SavedID.
+	Highlights
 	// Update runs the update in the foreground.
 	Update
 	// Restart starts the installed binary in place of this process: a background update
@@ -107,7 +109,7 @@ type Action struct {
 	Kind     ActionKind
 	Addr     string // Join: host, host:port or an address
 	Spectate bool   // Join
-	SavedID  string // Resume, Review
+	SavedID  string // Resume, Review, Highlights
 	Bot      bool   // Host: the computer sits in the other seat
 	Purge    bool   // Uninstall
 	// Cfg is the configuration as the launcher leaves it. Options.Cfg does not see the

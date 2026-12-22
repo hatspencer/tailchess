@@ -39,6 +39,50 @@ For a tournament, `tchess games export` prints each finished game.
 
 PGN is the usual text format for chess games. Other chess programs can open it.
 
+## Highlights
+
+tchess can find the best moves of a saved game: sacrifices, mates, tactics and comebacks. The
+search takes about two seconds.
+
+```bash
+tchess highlights <id>          # the list
+tchess highlights play <id>     # the moves on the board, one after the other
+tchess highlights export <id>   # the same as a GIF
+```
+
+In the launcher, press `h` on a game in "Saved games" or "Continue a game".
+
+| Key | While the reel plays |
+|:--|:--|
+| `space` | Pauses and continues |
+| `←` `→` | Goes to another move |
+| `q` | Leaves |
+
+`--top 3` takes three moves, and the maximum is 20. `--speed slow` or `--speed fast` changes the
+speed. `--loop` plays the reel again until you leave.
+
+### Save the highlights as a GIF
+
+```bash
+tchess highlights export <id> --out best.gif
+tchess highlights export <id> --out best.mp4 --board-theme green
+```
+
+The name of the file ends in `.gif`, `.mp4` or `.webm`. Without `--out`, tchess writes
+`tchess-<id>-highlights.gif` in the current directory. It replaces an existing file only with
+`--yes`. `--cols` and `--rows` change the size of the picture.
+
+[VHS](https://github.com/charmbracelet/vhs) makes the recording. VHS is a separate program that
+records a terminal. tchess finds it in one of two ways:
+
+- `vhs` is on your `PATH`.
+- On Linux, `podman` or `docker` is installed. tchess then runs the container image of VHS.
+
+> [!NOTE]
+> The first export in a container downloads the image, about 1.45 GB. Later exports use it again.
+
+A recording takes longer than the reel plays. A reel of five moves plays for about 40 seconds.
+
 ## Delete a game
 
 ```bash

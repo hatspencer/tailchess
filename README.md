@@ -94,6 +94,7 @@ with `tchess solo --level 5`, in the launcher, or with the `bot_level` setting.
 - A computer opponent that needs no network.
 - Tournaments: round robin, Swiss and knockout, with computer players if you want them.
 - Saved games that you can continue, and PGN export.
+- Highlights: the best moves of a game, played on the board or saved as a GIF.
 
 ## Game modes
 
@@ -134,10 +135,12 @@ The players join as they join a single game, and wait in the lobby. The host pre
 The host saves a game after every move, and a tournament too. To continue:
 
 ```sh
-tchess games                # the saved games and their IDs
-tchess host --resume <id>   # hosts an unfinished game again
-tchess solo --resume <id>   # continues a game against the computer
-tchess games export <id>    # prints a game as PGN
+tchess games                    # the saved games and their IDs
+tchess host --resume <id>       # hosts an unfinished game again
+tchess solo --resume <id>       # continues a game against the computer
+tchess games export <id>        # prints a game as PGN
+tchess highlights play <id>     # plays the best moves on the board
+tchess highlights export <id>   # saves them as a GIF
 ```
 
 The other player joins again and gets the same seat. The clocks stand still until both players are
@@ -178,6 +181,7 @@ back. `tchess guide saved` tells where the files are.
 | `tchess ls` | lists the games on your tailnet |
 | `tchess solo` | plays the computer |
 | `tchess games` | lists the saved games. `games export` prints one as PGN, and `games delete` removes one |
+| `tchess highlights <id>` | lists the best moves of a saved game. `highlights play` shows them on the board, and `highlights export` saves them as a GIF |
 | `tchess keys` | prints the keys |
 | `tchess frame` | prints one still frame of a screen, with example data |
 | `tchess setup` | asks for the most important settings |
@@ -192,8 +196,8 @@ back. `tchess guide saved` tells where the files are.
 | `tchess uninstall` | uninstalls tchess; `tchess purge` is the same command |
 | `tchess schema` | prints the JSON Schema of the `--json` output of a command |
 
-`tchess help <command>` shows the flags of a command. `config`, `doctor`, `games`, `keys`, `ls`
-and `version` accept `--json`. `--no-anim` turns the animations off for one run.
+`tchess help <command>` shows the flags of a command. `config`, `doctor`, `games`,
+`highlights`, `keys`, `ls` and `version` accept `--json`. `--no-anim` turns the animations off for one run.
 
 ## Settings
 
@@ -274,5 +278,8 @@ cd tchess
 ./build.sh check      # gofmt, vet and the tests
 ./build.sh help       # the other commands
 ```
+
+`playtest/run.sh` records the screens as PNG and GIF files with
+[VHS](https://github.com/charmbracelet/vhs). `playtest/run.sh --help` tells you what it needs.
 
 [CLAUDE.md](CLAUDE.md) describes the code and its rules for a contributor or a coding agent.
