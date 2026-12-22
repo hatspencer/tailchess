@@ -203,6 +203,29 @@ func TestWholeGame(t *testing.T) {
 	noLeak(t, before)
 }
 
+// A stalemate reaches the host, the guest and a spectator as a draw, with the last move.
+func TestStalemateOverTheNetwork(t *testing.T) {
+	hub := newHub(t, "g1")
+	srv := serve(t, hub, ServeOptions{})
+	dan, err := hub.Attach(match.JoinRequest{Name: "dan", Role: match.RolePlayer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	eva := dial(t, srv.addr, "eva", match.RolePlayer)
+	sam := dial(t, srv.addr, "sam", match.RoleSpectator)
+	until(t, eva, "the game runs", playing)
+	moves := strings.Fields("e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6 Qe6")
+	for i, m := range moves {
+		do(t, []match.Conn{dan, eva}[i%2], match.Move(m))
+	}
+	for _, c := range []match.Conn{dan, eva, sam} {
+		s := until(t, c, "the last move", ply(len(moves))).Snap
+		if s.Phase != match.PhaseOver || s.Result != chess.Draw || s.Reason != chess.Stalemate || s.Outcome != "draw by stalemate" {
+			t.Errorf("%s: %s (%s), %q", s.Phase, s.Result, s.Reason, s.Outcome)
+		}
+	}
+}
+
 func noLeak(t *testing.T, before int) {
 	t.Helper()
 	for end := time.Now().Add(patience); runtime.NumGoroutine() > before; time.Sleep(10 * time.Millisecond) {

@@ -22,6 +22,7 @@ import (
 	"tailchess/internal/kit/tool"
 	"tailchess/internal/match"
 	"tailchess/internal/session"
+	"tailchess/internal/store"
 	"tailchess/internal/tui/game"
 	"tailchess/internal/tui/menu"
 )
@@ -158,6 +159,52 @@ func TestHostAndJoinPlayAGame(t *testing.T) {
 	}
 	if r := runTool(t, "games", "export", id); r.code != app.ExitFailure {
 		t.Errorf("export of a deleted game: exit %d", r.code)
+	}
+}
+
+// The list of the saved games says check, checkmate and stalemate, in prose and in JSON.
+func TestGamesSaysCheckAndTheEnd(t *testing.T) {
+	for _, c := range []struct {
+		moves, prose string
+		check        bool
+	}{
+		{"e4 e5", "move 2, white to move", false},
+		{"e4 f5 Qh5", "move 2, black to move, black is in check", true},
+		{"e4 e5 d4 Bb4", "move 3, white to move, white is in check", true},
+		{"f3 e5 g4 Qh4", "0-1 checkmate", false},
+		{"e4 f6 d4 g5 Qh5", "1-0 checkmate", false},
+		{"e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6 Qe6", "1/2-1/2 stalemate", false},
+	} {
+		scratchGames(t)
+		now := time.Now()
+		r, err := match.NewRoom(match.Config{ID: "game1", HostColor: "white", Created: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"Ada", "Bob"} {
+			if _, _, err := r.Join(now, match.JoinRequest{Name: name, Role: match.RolePlayer}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for i, m := range strings.Fields(c.moves) {
+			if err := r.Do(now, r.Snapshot(now).Seats[i%2].ID, match.Move(m)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := store.Default().Save(r.State(now)); err != nil {
+			t.Fatal(err)
+		}
+		out := runTool(t, "games").stdout
+		if !strings.Contains(out, c.prose) || !c.check && strings.Contains(out, "in check") {
+			t.Errorf("%s: want %q in\n%s", c.moves, c.prose, out)
+		}
+		var doc struct {
+			Games []struct{ InCheck *bool }
+		}
+		if err := json.Unmarshal([]byte(runTool(t, "games", "--json").stdout), &doc); err != nil || len(doc.Games) != 1 ||
+			doc.Games[0].InCheck == nil || *doc.Games[0].InCheck != c.check {
+			t.Errorf("%s: %+v, %v", c.moves, doc, err)
+		}
 	}
 }
 

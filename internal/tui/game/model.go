@@ -550,6 +550,14 @@ func (m *Model) scene() board.Scene {
 	}
 	if pos.InCheck() {
 		s.Check = pos.KingSquare(pos.Turn)
+		// The pieces that can stop the check have the mark of a target. Without colours this
+		// mark is that of a capture, so the words alone help there.
+		if m.myTurn() && m.selected == chess.NoSquare && ui.ColorEnabled() {
+			s.SelectedAt = never
+			for _, mv := range pos.LegalMoves() {
+				s.Targets = append(s.Targets, board.Target{Square: mv.From, Capture: true})
+			}
+		}
 	}
 	if m.ply == live && m.snap.Phase == match.PhaseOver {
 		if w, ok := m.snap.Result.Winner(); ok {

@@ -71,8 +71,9 @@ type Entry struct {
 	Opponent string    `json:"opponent,omitempty"` // the other one; "" in the archive
 	Mode     string    `json:"mode,omitempty"`     // "rapid 10+5"
 	Ply      int       `json:"ply"`
-	Turn     string    `json:"turn,omitempty"` // "white" or "black"; "" when finished
-	Result   string    `json:"result"`         // as in PGN, "*" for no result
+	Turn     string    `json:"turn,omitempty"`     // "white" or "black"; "" when finished
+	InCheck  bool      `json:"in_check,omitempty"` // the side to move is in check; false when finished
+	Result   string    `json:"result"`             // as in PGN, "*" for no result
 	Reason   string    `json:"reason,omitempty"`
 	Finished bool      `json:"finished"`
 	Archived bool      `json:"archived,omitempty"` // only the PGN is left: Load refuses it
@@ -261,7 +262,8 @@ func entryOf(state match.State) Entry {
 		Ply: len(state.Moves), Result: state.Result.String(), Reason: state.Reason.String(),
 		Finished: state.Over(), Updated: state.Updated}
 	if g, err := state.Game(); err == nil && !e.Finished {
-		e.Turn = g.Position().Turn.String()
+		p := g.Position()
+		e.Turn, e.InCheck = p.Turn.String(), p.InCheck()
 	}
 	for _, seat := range state.Seats {
 		if seat.Bot > 0 {

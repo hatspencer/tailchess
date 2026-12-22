@@ -176,7 +176,7 @@
     tchess frame menu-host --theme midnight
 
   view:
-    game  black  start  waiting  pick  typing  history  check  low  offer  chat  promotion  resign  leave  over  draw  lost  watch  keys  gathering  lobby  break  winner  lobby-keys  menu  menu-host  menu-join  menu-continue  menu-solo  menu-settings  menu-keys  menu-games  menu-changelog  menu-doctor  menu-help  menu-splash  menu-uninstall
+    game  black  start  waiting  pick  typing  history  check  blocks  low  offer  chat  promotion  resign  leave  over  mated  stalemate  resigned  draw  lost  watch  keys  gathering  lobby  break  winner  lobby-keys  menu  menu-host  menu-join  menu-continue  menu-solo  menu-settings  menu-keys  menu-games  menu-changelog  menu-doctor  menu-help  menu-splash  menu-uninstall
 
   Options
         --width <n>   Columns; the terminal's, else 100

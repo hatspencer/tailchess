@@ -258,6 +258,60 @@ func TestDirectorRoundRobin(t *testing.T) {
 	}
 }
 
+// Each game of a tournament ends on the board, for the side that the board says.
+func TestDirectorBoardEndings(t *testing.T) {
+	for _, c := range []struct {
+		moves   string
+		result  chess.Result
+		reason  chess.Reason
+		outcome string
+	}{
+		{"e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7", chess.WhiteWins, chess.Checkmate, "%s wins by checkmate"},
+		{"e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6 Qe6", chess.Draw, chess.Stalemate, "draw by stalemate"},
+	} {
+		moves := strings.Fields(c.moves)
+		var games []match.State // from one goroutine, read after Close
+		r := newRig(t, Options{Format: RoundRobin, Bots: 3, OnGame: func(s match.State) { games = append(games, s) },
+			Bot: func(_ context.Context, g *chess.Game, _ int) (chess.Move, error) {
+				return g.Position().ParseSAN(moves[g.Ply()])
+			}})
+		dan := r.join("dan")
+		r.do(dan, match.OpLobbyStart)
+		ends := 0
+		r.until(dan, "the end of the tournament", func(u match.Update) bool {
+			s := u.Snap
+			switch {
+			case u.Lobby != nil && u.Lobby.Phase == match.LobbyBreak && !r.row(u.Lobby, "dan").Ready:
+				_ = dan.Do(match.LobbyReady(true)) // the next round can have started meanwhile
+			case s != nil && s.Phase == match.PhaseOver:
+				want := c.outcome
+				if w, won := c.result.Winner(); won {
+					want = fmt.Sprintf(want, s.Seats[w].Name)
+				}
+				if s.Result != c.result || s.Reason != c.reason || s.Outcome != want {
+					t.Errorf("%s (%s), %q, want %q", s.Result, s.Reason, s.Outcome, want)
+				}
+				ends++
+				r.do(dan, match.OpLobbyBack)
+			case s != nil && len(s.Moves) == len(moves):
+				t.Errorf("after the last move the game is %s", s.Phase)
+			case s != nil && s.Phase == match.PhasePlaying && s.Turn == u.You.Color:
+				_ = dan.Do(match.Move(moves[len(s.Moves)]))
+			}
+			return u.Lobby != nil && u.Lobby.Phase == match.LobbyOver
+		})
+		_ = r.Close()
+		if ends < 3 || len(games) != 6 {
+			t.Errorf("dan saw %d ends, and %d games were reported", ends, len(games))
+		}
+		for _, g := range games {
+			if g.Result != c.result || g.Reason != c.reason {
+				t.Errorf("%s: %s (%s)", g.ID, g.Result, g.Reason)
+			}
+		}
+	}
+}
+
 func TestDirectorKnockoutReplay(t *testing.T) {
 	r := newRig(t, Options{Format: Knockout})
 	dan, eva, pia := r.join("dan"), r.join("eva"), r.join("pia") // dan has the bye

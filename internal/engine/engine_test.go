@@ -53,6 +53,8 @@ func TestMates(t *testing.T) {
 		{1, "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2"},
 		{1, "6k1/4Pppp/8/8/8/8/5PPP/6K1 w - - 0 1"},
 		{1, "6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1"},
+		{1, "3rkr2/5p2/8/3pP3/8/7B/8/4R1K1 w - d6 0 1"}, // en passant
+		{1, "6br/5Ppk/7p/8/8/8/8/6K1 w - - 0 1"},        // promotion to a knight
 		{2, "kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1"},
 		{2, "7k/8/8/8/8/8/R7/1R4K1 w - - 0 1"},
 		{3, "r1b1kb1r/pppp1ppp/5q2/4n3/3KP3/2N3PN/PPP4P/R1BQ1B1R b kq - 0 1"},
@@ -298,6 +300,9 @@ func TestOddPositions(t *testing.T) {
 		"rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", // mated
 		"7k/5Q2/8/8/8/8/8/K7 b - - 0 1",                                 // stalemate
 		"8/8/8/2k5/2pP4/8/B7/4K3 b - d3 0 3",                            // en passant out of check
+		"1r1r3k/8/8/3pP3/2K5/7r/8/6b1 w - d6 0 1",                       // en passant or mate
+		"7k/8/4p3/3pP3/8/1q6/8/K7 w - d6 0 1",                           // en passant or stalemate
+		"2kr1b1r/p4ppp/1pn5/1bp5/4nP2/3PBN2/2P1B1PP/q2K3R w - - 0 1",    // one move, looks like mate
 		"r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 149 120",                      // a ply from move 75
 	} {
 		g := game(t, fen)

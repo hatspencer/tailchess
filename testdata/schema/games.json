@@ -38,6 +38,9 @@
           "turn": {
             "type": "string"
           },
+          "inCheck": {
+            "type": "boolean"
+          },
           "result": {
             "type": "string"
           },
@@ -61,6 +64,7 @@
         "required": [
           "id",
           "ply",
+          "inCheck",
           "finished",
           "vsBot",
           "updated"
