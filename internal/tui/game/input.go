@@ -266,7 +266,11 @@ func (m *Model) playTyped() tea.Cmd {
 	case errors.Is(err, chess.ErrAmbiguousMove):
 		m.say(true, "two pieces can do "+m.typed+"; add the file or the rank, like Nbd2")
 	case errors.Is(err, chess.ErrIllegalMove):
-		m.say(true, m.typed+" is not a legal move here")
+		why := m.typed + " is not a legal move here"
+		if m.game.Position().InCheck() {
+			why = m.typed + " is not legal: your king is in check"
+		}
+		m.say(true, why)
 	default:
 		m.say(true, m.typed+" is not a move; type one like e4, Nf3 or O-O")
 	}
@@ -475,11 +479,7 @@ func (m *Model) pick(sq chess.Square, dragged bool) tea.Cmd {
 		m.selected, m.selectedAt = sq, m.elapsed()
 		if len(m.targets()) == 0 {
 			m.selected = chess.NoSquare
-			why := "that piece has no legal move"
-			if m.game.Position().InCheck() {
-				why += "; your king is in check"
-			}
-			m.say(true, why)
+			m.say(true, m.whyStuck(p))
 		}
 	case m.selected != chess.NoSquare:
 		for _, mv := range m.targets() {
@@ -492,9 +492,41 @@ func (m *Model) pick(sq chess.Square, dragged bool) tea.Cmd {
 			}
 			return m.play(mv, dragged)
 		}
-		m.say(true, "that piece cannot go to "+sq.String())
+		why := "that piece cannot go to " + sq.String()
+		if m.game.Position().InCheck() {
+			why = "that does not stop the check"
+		}
+		m.say(true, why)
 	}
 	return nil
+}
+
+// whyStuck says why the piece p of the user cannot move, and in a check also what helps.
+func (m *Model) whyStuck(p chess.Piece) string {
+	pos := m.game.Position()
+	switch {
+	case !pos.InCheck():
+		return "that piece has no legal move"
+	case p.Type() != chess.King:
+		return "that piece cannot stop the check"
+	}
+	// Each legal move of another piece blocks the check or takes the attacker.
+	block, take := false, false
+	for _, mv := range pos.LegalMoves() {
+		if pos.IsCapture(mv) {
+			take = true
+		} else {
+			block = true
+		}
+	}
+	what := "block or take the attacker"
+	switch {
+	case !take:
+		what = "block the check"
+	case !block:
+		what = "take the attacker"
+	}
+	return "the king has no safe square: " + what
 }
 
 func (m *Model) askPromotion(mv chess.Move) {

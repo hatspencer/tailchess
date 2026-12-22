@@ -22,6 +22,7 @@ type Game struct {
 	Mode     string    `json:"mode,omitempty"`
 	Ply      int       `json:"ply"`
 	Turn     string    `json:"turn,omitempty"`
+	InCheck  bool      `json:"inCheck"` // the side to move is in check; false in a finished game
 	Result   string    `json:"result,omitempty"`
 	Reason   string    `json:"reason,omitempty"`
 	Finished bool      `json:"finished"`
@@ -138,7 +139,7 @@ func list(ctx *app.Context, args []string) int {
 	}
 	res := Result{Dir: store.Dir(), Games: []Game{}, Tournaments: []Tournament{}}
 	for _, g := range games {
-		res.Games = append(res.Games, Game{ID: g.ID, White: g.White, Black: g.Black, Mode: g.Mode, Ply: g.Ply, Turn: g.Turn,
+		res.Games = append(res.Games, Game{ID: g.ID, White: g.White, Black: g.Black, Mode: g.Mode, Ply: g.Ply, Turn: g.Turn, InCheck: g.InCheck,
 			Result: g.Result, Reason: g.Reason, Finished: g.Finished, VsBot: g.VsBot, Updated: g.Updated, Error: message(g.Err)})
 	}
 	for _, t := range tournaments {
@@ -172,7 +173,11 @@ func list(ctx *app.Context, args []string) int {
 			rows = append(rows, []string{g.ID, ui.StyleRed.Render(g.Error), "", "", date(g.Updated)})
 			continue
 		}
-		state := ui.StyleGreen.Render(fmt.Sprintf("move %d, %s to move", g.Ply/2+1, g.Turn))
+		state := fmt.Sprintf("move %d, %s to move", g.Ply/2+1, g.Turn)
+		if g.InCheck {
+			state += ", " + g.Turn + " is in check"
+		}
+		state = ui.StyleGreen.Render(state)
 		if g.Finished {
 			state = strings.TrimSpace(g.Result + " " + g.Reason)
 		}

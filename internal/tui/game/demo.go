@@ -9,8 +9,8 @@ import (
 )
 
 // Views are the names that Frame knows.
-var Views = []string{"game", "black", "start", "waiting", "pick", "typing", "history", "check", "low", "offer",
-	"chat", "promotion", "resign", "leave", "over", "draw", "lost", "watch", "keys",
+var Views = []string{"game", "black", "start", "waiting", "pick", "typing", "history", "check", "blocks", "low", "offer",
+	"chat", "promotion", "resign", "leave", "over", "mated", "stalemate", "resigned", "draw", "lost", "watch", "keys",
 	"gathering", "lobby", "break", "winner", "lobby-keys"}
 
 // demoNow is the time in every invented frame, so that a frame is the same at each run.
@@ -21,7 +21,15 @@ var (
 		"a4b3", "d7d5", "d4e5", "c8e6", "c2c3", "f8c5", "b1d2", "e8g8", "b3c2", "e4f2", "f1f2"}
 	demoMate  = []string{"e2e4", "e7e5", "d1h5", "b8c6", "f1c4", "g8f6", "h5f7"}
 	demoCheck = []string{"e2e4", "e7e5", "f1c4", "d7d6", "c4f7"}
+	demoFool  = []string{"f2f3", "e7e5", "g2g4", "d8h4"}
 	demoPromo = []string{"e2e4", "d7d5", "e4d5", "c7c6", "d5c6", "a7a6", "c6b7", "a6a5"}
+)
+
+// demoBlock is a check that only the bishop of White can stop. The king has no
+// safe square, so it looks like a mate. demoStuck is a stalemate after g5g6.
+const (
+	demoBlock = "2kr1b1r/p4ppp/1pn5/1bp5/4nP2/3PBN2/2P1B1PP/q2K3R w - - 0 1"
+	demoStuck = "7k/5K2/8/6Q1/8/8/8/8 w - - 0 1"
 )
 
 // Frame is one still frame of the screen, from invented data. It needs no game and no
@@ -78,6 +86,10 @@ func demo(o Options, w, h int, view string) *Model {
 	case "check":
 		you = match.You{ID: 2, Name: "Grace", Role: match.RolePlayer, Color: "black", Room: s.ID}
 		show(demoSnapshot(demoCheck), you)
+	case "blocks":
+		s = demoSnapshot(nil)
+		s.StartFEN = demoBlock
+		show(s, you)
 	case "low":
 		s = demoSnapshot(demoGame[:12])
 		s.Seats[0].ClockMs, s.Seats[1].ClockMs = 7300, 41000
@@ -102,6 +114,21 @@ func demo(o Options, w, h int, view string) *Model {
 		s = demoSnapshot(demoMate)
 		s.Phase, s.ClockRunning, s.Result, s.Reason = match.PhaseOver, false, chess.WhiteWins, chess.Checkmate
 		s.Outcome = "Ada wins by checkmate"
+		show(s, you)
+	case "mated":
+		s = demoSnapshot(demoFool)
+		s.Phase, s.ClockRunning, s.Result, s.Reason = match.PhaseOver, false, chess.BlackWins, chess.Checkmate
+		s.Outcome = "Grace wins by checkmate"
+		show(s, you)
+	case "stalemate":
+		s = demoSnapshot([]string{"g5g6"})
+		s.StartFEN = demoStuck
+		s.Phase, s.ClockRunning, s.Result, s.Reason = match.PhaseOver, false, chess.Draw, chess.Stalemate
+		s.Outcome = "draw by stalemate"
+		show(s, you)
+	case "resigned":
+		s.Phase, s.ClockRunning, s.Result, s.Reason = match.PhaseOver, false, chess.WhiteWins, chess.Resignation
+		s.Outcome = "Grace resigned, Ada wins"
 		show(s, you)
 	case "draw":
 		s.Phase, s.ClockRunning, s.Result, s.Reason = match.PhaseOver, false, chess.Draw, chess.Agreement

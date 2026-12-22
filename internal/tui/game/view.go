@@ -113,7 +113,7 @@ func planFor(w, h int, style board.Style) plan {
 			x := (w - bw - gap - side) / 2
 			p.board = rect{x, top, bw, room}
 			p.panel = rect{x + bw + gap, top, side, room}
-			p.chat = chatRows(room) > 0
+			p.chat = columnFor(room).chat > 0
 			return p
 		}
 		if left := room - bh - 2; left >= 4 {
@@ -269,7 +269,7 @@ func (m *Model) gameRows(p plan, w, h int) []string {
 		}
 	}
 	if p.status >= 0 {
-		rows[p.status] = margin(w) + m.status(w-2*len(margin(w)), p.panel.W == 0 && !p.bars)
+		rows[p.status] = margin(w) + m.status(p, w-2*len(margin(w)))
 	} else if text, ok := m.urgent(); ok {
 		rows[h-1] = " " + text
 	}
@@ -319,42 +319,52 @@ func spread(left, right string, w int) string {
 	return left + strings.Repeat(" ", w-a-b) + right
 }
 
-// panel is the column beside the board: the opponent, the moves, the chat, and the user.
-func (m *Model) panel(w, h int) []string {
-	c := m.bottom()
-	top, low := m.card(c.Other(), w), m.card(c, w)
-	rest := h - len(top) - len(low)
-	out := top
-	airy := rest >= 9
-	if airy {
-		out = append(out, "")
-		rest -= 2
-	}
-	chat := chatRows(h)
-	if chat > 0 {
-		rest -= chat + 2
-	}
-	if airy {
-		out = append(out, rule("moves", w))
-		rest--
-	}
-	out = append(out, m.moveList(w, rest)...)
-	if chat > 0 {
-		out = append(out, "", rule("chat", w))
-		out = append(out, chatLines(m.snap.Chat, w, chat)...)
-	}
-	if airy {
-		out = append(out, "")
-	}
-	return append(out, low...)
+// column is how the rows of a panel are shared out, apart from the two rows of each player and
+// the two of the state.
+type column struct {
+	airy        bool // empty rows and a title above the moves
+	moves, chat int
 }
 
-// chatRows is how many lines the chat has in a panel of h rows.
-func chatRows(h int) int {
-	if h < 16 {
-		return 0
+// columnFor shares out a panel of h rows. The state always has its place, and the moves always
+// have two rows or more.
+func columnFor(h int) column {
+	c := column{moves: h - 6}
+	if c.airy = h >= 14; c.airy {
+		c.moves -= 4
 	}
-	return max((h-9)*2/5, 3)
+	if h >= 17 {
+		c.chat = max((h-12)*2/5, 2)
+		c.moves -= c.chat + 2
+	}
+	return c
+}
+
+// panel is the column beside the board: the opponent, the state of the game, the moves, the
+// chat, and the user.
+func (m *Model) panel(w, h int) []string {
+	c, col := m.bottom(), columnFor(h)
+	out := m.card(c.Other(), w)
+	if col.airy {
+		out = append(out, "")
+	}
+	state := m.statusRows(w, col.airy)
+	out = append(out, state...)
+	if col.airy {
+		if len(state) == 2 {
+			out = append(out, "")
+		}
+		out = append(out, rule("moves", w))
+	}
+	out = append(out, m.moveList(w, col.moves)...)
+	if col.chat > 0 {
+		out = append(out, "", rule("chat", w))
+		out = append(out, chatLines(m.snap.Chat, w, col.chat)...)
+	}
+	if col.airy {
+		out = append(out, "")
+	}
+	return append(out, m.card(c, w)...)
 }
 
 func rule(name string, w int) string {
@@ -669,16 +679,39 @@ func (m *Model) urgent() (string, bool) {
 	return "", false
 }
 
-// status is the line below the board. Where no player shows, it has the clocks too.
-func (m *Model) status(w int, clocks bool) string {
+// status is the line below the board: what the panel does not say. Without a panel it says the
+// state of the game too, and where no player shows, it has the clocks.
+func (m *Model) status(p plan, w int) string {
 	text, ok := m.urgent()
-	if !ok {
-		text = m.state()
-		if clocks && m.snap.TC.Timed() && m.snap.Phase == match.PhasePlaying && m.offer() == "" {
+	if ok {
+		return cut(text, w)
+	}
+	text = m.state(p, w)
+	if p.panel.W == 0 && !p.bars && m.snap.TC.Timed() && m.snap.Phase == match.PhasePlaying && m.offer() == "" {
+		st := m.standing()
+		switch {
+		case st.over:
+		case m.ply == live && m.position().InCheck():
+			text = m.checkAndClock(st, w)
+		default:
 			text = m.clocks(w)
 		}
 	}
 	return cut(text, w)
+}
+
+// checkAndClock is a check in the one row of a small screen, with the clock that runs.
+func (m *Model) checkAndClock(st standing, w int) string {
+	mark, clock := m.clockParts(m.snap.TurnColor())
+	head, gap := m.headline(st, w)
+	room := w - ansi.StringWidth(head+mark+clock) - 2
+	if room < 0 {
+		return head
+	}
+	if p, ok := st.phrase(room - ansi.StringWidth(gap)); ok {
+		head += gap + p.render()
+	}
+	return spread(head, mark+clock, w)
 }
 
 // clocks is the two players in one row, the lower one of the board first. Without room for the
@@ -714,14 +747,13 @@ func (m *Model) clocks(w int) string {
 	return spread(mark[0]+cut(a, na)+" "+clock[0], mark[1]+cut(b, nb)+" "+clock[1], w)
 }
 
-// state is what the game waits for, in words.
-func (m *Model) state() string {
+// state is what the user can do about the state of the game. Where the panel does not show the
+// state, it comes first.
+func (m *Model) state(p plan, w int) string {
 	s := m.snap
 	mine, player := m.side()
-	esc := ""
-	if m.tourney() && (!player || s.Phase == match.PhaseOver) {
-		esc = ui.StyleDim.Render(" · esc goes to the lobby")
-	}
+	st, panel := m.standing(), p.panel.W > 0
+	var notes []string
 	if m.ply != live {
 		text := "at the start"
 		if m.ply > 0 {
@@ -732,8 +764,11 @@ func (m *Model) state() string {
 			}
 			text = fmt.Sprintf("after %d%s %s", before.Fullmove, dots, m.game.SANs()[m.ply-1])
 		}
-		return ui.StyleYellow.Render(text) + ui.StyleDim.Render(fmt.Sprintf(" · %d of %d", m.ply, m.game.Ply())) +
-			ui.StyleDim.Render(" · [ ] step · \\ goes back to the game")
+		text = ui.StyleYellow.Render(text) + ui.StyleDim.Render(fmt.Sprintf(" · %d of %d", m.ply, m.game.Ply()))
+		if !panel && m.position().InCheck() {
+			text += ui.StyleDim.Render(" · " + st.says[0].text())
+		}
+		return text + ui.StyleDim.Render(" · [ ] step · \\ goes back to the game")
 	}
 	if op := m.offer(); op != "" {
 		them := s.Seats[mine.Other()].Name
@@ -742,67 +777,56 @@ func (m *Model) state() string {
 			match.OpAcceptTakeback: them + " asks to take a move back",
 			match.OpAcceptRematch:  them + " wants a rematch",
 		}[op]
-		return ui.StyleAccentBold.Render(text) + "  y accept · x decline"
+		text = ui.StyleAccentBold.Render(text) + "  y accept · x decline"
+		if head, gap := m.headline(st, w); !panel && ansi.StringWidth(head+gap+text) <= w {
+			text = head + gap + text
+		}
+		return text
 	}
 	switch s.Phase {
 	case match.PhaseWaiting:
-		text := "waiting for both players to be here"
-		if m.seatFree() {
-			text = "waiting for an opponent"
-			if m.o.Join != "" {
-				return ui.StyleYellow.Render("waiting") + ui.StyleDim.Render(" · a friend types  ") +
-					ui.StyleCyan.Render(m.o.Join) + ui.StyleDim.Render("  y copies it")
+		if m.seatFree() && m.o.Join != "" {
+			text := ui.StyleDim.Render("a friend types  ") + ui.StyleCyan.Render(m.o.Join) + ui.StyleDim.Render("  y copies it")
+			if !panel {
+				head, gap := m.headline(st, w)
+				text = head + gap + text
 			}
+			return text
 		}
-		if s.Tournament {
-			text = "the round starts in a moment"
-		}
-		return ui.StyleYellow.Render(text) + esc
 	case match.PhaseOver:
-		style := ui.StyleBold
-		if w, won := s.Result.Winner(); won && player {
-			if style = ui.StyleFail; w == mine {
-				style = ui.StylePass
-			}
-		}
-		if m.o.Animations && m.elapsed() < m.overAt+flashTime {
-			style = m.flash(style.Reverse(ui.ColorEnabled()), style, m.overAt)
-		}
-		text := style.Render(s.Outcome)
 		switch {
 		case m.ended != nil:
-			text += ui.StyleDim.Render(" · " + errText(m.ended))
+			notes = append(notes, ui.StyleDim.Render(errText(m.ended)))
 		case player && s.Offers.Rematch != "":
-			text += ui.StyleDim.Render(" · you asked for a rematch")
-		case player && !s.Tournament:
-			text += ui.StyleDim.Render(" · n rematch")
+			notes = append(notes, ui.StyleDim.Render("you asked for a rematch"))
+		case player && !s.Tournament && p.hints < 0: // else the line of the keys has it
+			notes = append(notes, ui.StyleDim.Render("n rematch"))
 		}
-		return text + esc
-	}
-	turn := m.position().Turn
-	text := s.Seats[turn].Name + " is to move"
-	if player && turn == mine {
-		text = ui.StyleBold.Render("your move")
-	}
-	if m.position().InCheck() {
-		check := ui.StyleFail
-		if m.o.Animations {
-			check = m.flash(check.Reverse(ui.ColorEnabled()), check, m.checkAt)
+	default:
+		switch {
+		case !player || st.over:
+		case s.Offers.Draw != "":
+			notes = append(notes, ui.StyleDim.Render("you offer a draw"))
+		case s.Offers.Takeback != "":
+			notes = append(notes, ui.StyleDim.Render("you asked to take a move back"))
+		default:
+			if ok, why := m.game.CanClaimDraw(); ok {
+				notes = append(notes, ui.StyleYellow.Render("d claims a draw: "+why.String()))
+			}
 		}
-		text = check.Render("check!") + " " + text
+	}
+	if m.tourney() && (!player || s.Phase == match.PhaseOver) {
+		notes = append(notes, ui.StyleDim.Render("esc goes to the lobby"))
 	}
 	switch {
-	case !player:
-	case s.Offers.Draw != "":
-		text += ui.StyleDim.Render(" · you offer a draw")
-	case s.Offers.Takeback != "":
-		text += ui.StyleDim.Render(" · you asked to take a move back")
-	default:
-		if ok, why := m.game.CanClaimDraw(); ok {
-			text += ui.StyleYellow.Render(" · d claims a draw: " + why.String())
-		}
+	case !panel:
+		head, gap := m.headline(st, w)
+		said, _ := st.phrase(w - ansi.StringWidth(head+gap))
+		notes = append([]string{head + gap + said.render()}, notes...)
+	case st.over && !m.told(p):
+		notes = append([]string{ui.StyleBold.Render(st.says[0].text())}, notes...)
 	}
-	return text + esc
+	return strings.Join(notes, ui.StyleDim.Render(" · "))
 }
 
 // flash is a and b in turns for a moment after at, and then b.

@@ -194,6 +194,87 @@ func TestSoloPlaysSavesAndContinues(t *testing.T) {
 	until(t, again.Conn, "the computer again", ply(4))
 }
 
+// save writes a game of Ada (white) against black, with the moves of both.
+func save(t *testing.T, id string, black *match.BotSeat, moves string) *match.Room {
+	t.Helper()
+	now := time.Now()
+	r, err := match.NewRoom(match.Config{ID: id, HostColor: "white", Created: now, Bot: black})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := []string{"Ada", "Bob"}
+	if black != nil {
+		names = names[:1]
+	}
+	for _, name := range names {
+		if _, _, err := r.Join(now, match.JoinRequest{Name: name, Role: match.RolePlayer}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, m := range strings.Fields(moves) {
+		if err := r.Do(now, r.Snapshot(now).Seats[i%2].ID, match.Move(m)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.Default().Save(r.State(now)); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// The real engine finds the mate in a continued game, and the game is then over.
+func TestTheComputerMatesInAContinuedGame(t *testing.T) {
+	setup(t)
+	save(t, "mate1", &match.BotSeat{Level: 8}, "f3 e5 g4")
+	s, err := Solo(context.Background(), cfg(), "mate1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	u := until(t, s.Conn, "the answer of the computer", ply(4))
+	if u.Snap.SANs[3] != "Qh4#" || u.Snap.Phase != match.PhaseOver || u.Snap.Outcome != "computer wins by checkmate" {
+		t.Errorf("%v: %s, %q", u.Snap.SANs, u.Snap.Phase, u.Snap.Outcome)
+	}
+	if err := s.Conn.Do(match.Move("a3")); !errors.Is(err, match.ErrGameOver) {
+		t.Errorf("a move after the mate gives %v", err)
+	}
+}
+
+// A finished game has the same words from its state and from its PGN, which is all that is left
+// after a rematch.
+func TestTheReviewSaysHowTheGameEnded(t *testing.T) {
+	for want, moves := range map[string]string{
+		"Bob wins by checkmate": "f3 e5 g4 Qh4",
+		"Ada wins by checkmate": "e4 e5 Bc4 Nc6 Qh5 Nf6 Qxf7",
+		"draw by stalemate":     "e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6 Qe6",
+	} {
+		setup(t)
+		r := save(t, "end1", nil, moves)
+		_, state, err := SavedGame("end1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := time.Now()
+		for i, op := range []match.Op{match.OpOfferRematch, match.OpAcceptRematch} {
+			if err := r.Do(now, r.Snapshot(now).Seats[i].ID, match.Do(op)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := store.Default().Save(r.State(now)); err != nil {
+			t.Fatal(err)
+		}
+		_, archived, err := SavedGame("end1-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for from, s := range map[string]*match.Snapshot{"state": state, "archive": archived} {
+			if s.Phase != match.PhaseOver || s.Outcome != want {
+				t.Errorf("%s: %s, %q, want %q", from, s.Phase, s.Outcome, want)
+			}
+		}
+	}
+}
+
 func TestAutosaveOffWritesNothing(t *testing.T) {
 	setup(t)
 	s, err := Solo(context.Background(), cfg("color", "white", "bot_level", "1", "autosave", "off"), "")

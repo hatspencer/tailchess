@@ -631,7 +631,7 @@ func (r *Room) finish(now time.Time, result chess.Result, reason chess.Reason) {
 }
 
 func (r *Room) outcomeText() string {
-	return outcomeText(r.result, r.reason, r.turn(), [2]string{r.nameAt(chess.White), r.nameAt(chess.Black)})
+	return OutcomeText(r.result, r.reason, r.turn(), [2]string{r.nameAt(chess.White), r.nameAt(chess.Black)})
 }
 
 func (r *Room) nameAt(c chess.Color) string {
@@ -641,7 +641,9 @@ func (r *Room) nameAt(c chess.Color) string {
 	return r.seats[c].name
 }
 
-func outcomeText(result chess.Result, reason chess.Reason, turn chess.Color, names [2]string) string {
+// OutcomeText is the ending of a game in words: "eva wins by checkmate". turn is the side to move
+// in the last position, and names are the players by chess.Color. It is "" for chess.NoReason.
+func OutcomeText(result chess.Result, reason chess.Reason, turn chess.Color, names [2]string) string {
 	w, won := result.Winner()
 	switch {
 	case reason == chess.NoReason:

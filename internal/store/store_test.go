@@ -121,6 +121,32 @@ func TestSaveLoadList(t *testing.T) {
 	}
 }
 
+// The list says that the side to move is in check, and never that a finished game goes on.
+func TestListSaysCheckAndTheEnd(t *testing.T) {
+	loyd := strings.Fields("e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6 Qe6")
+	for _, c := range []struct {
+		moves                []string
+		turn, result, reason string
+		check                bool
+	}{
+		{moves: []string{"e4", "e5"}, turn: "white", result: "*"},
+		{moves: []string{"e4", "f5", "Qh5+"}, turn: "black", result: "*", check: true},
+		{moves: []string{"e4", "e5", "d4", "Bb4+"}, turn: "white", result: "*", check: true},
+		{moves: []string{"f3", "e5", "g4", "Qh4#"}, result: "0-1", reason: "checkmate"},
+		{moves: []string{"e4", "f6", "d4", "g5", "Qh5#"}, result: "1-0", reason: "checkmate"},
+		{moves: loyd, result: "1/2-1/2", reason: "stalemate"},
+	} {
+		s := Open(t.TempDir())
+		must(t, s.Save(game(t, "eee1", t0, c.moves...).State(t0)))
+		list, err := s.List()
+		must(t, err)
+		e := list[0]
+		if e.Turn != c.turn || e.InCheck != c.check || e.Result != c.result || e.Reason != c.reason || e.Finished != (c.reason != "") {
+			t.Errorf("%v: %+v", c.moves, e)
+		}
+	}
+}
+
 func TestPGN(t *testing.T) {
 	s := Open(t.TempDir())
 	r := game(t, "ccc1", t0, "e4", "e5")

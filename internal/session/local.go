@@ -119,12 +119,16 @@ func snapshot(s *store.Store, id string) (match.Snapshot, error) {
 	if day, err := time.ParseInLocation("2006.01.02", tags.Get("Date"), time.Local); err == nil {
 		snap.StartedAt = day
 	}
-	snap.Outcome = "a draw"
-	if w, ok := snap.Result.Winner(); ok {
-		snap.Outcome = snap.Seats[w].Name + " won"
-	}
-	if reason != "" {
-		snap.Outcome += " by " + reason
+	names := [2]string{snap.Seats[chess.White].Name, snap.Seats[chess.Black].Name}
+	snap.Outcome = match.OutcomeText(snap.Result, snap.Reason, g.Position().Turn, names)
+	if snap.Outcome == "" && snap.Result != chess.InProgress { // the file does not say how it ended
+		snap.Outcome = "a draw"
+		if w, ok := snap.Result.Winner(); ok {
+			snap.Outcome = names[w] + " won"
+		}
+		if reason != "" {
+			snap.Outcome += " by " + reason
+		}
 	}
 	return snap, nil
 }
