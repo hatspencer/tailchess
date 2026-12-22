@@ -109,7 +109,8 @@ func (m *Model) show(snap *match.Snapshot, moments []highlights.Moment) {
 		return
 	}
 	m.pic = &picture{timeline: plan(g, moments, m.o.Speed), game: g, sans: g.SANs(), moments: moments, snap: snap,
-		theme: board.Theme(m.o.Cfg.BoardTheme()), style: board.Style(m.o.Cfg.Pieces()), still: !m.o.Animations}
+		theme: board.Theme(m.o.Cfg.BoardTheme()), style: board.Style(m.o.Cfg.Pieces()),
+		blocks: board.Blocks(m.o.Cfg.Blocks()), still: !m.o.Animations}
 	m.pos, m.since = 0, m.now
 }
 

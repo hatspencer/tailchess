@@ -534,6 +534,7 @@ func (m *Model) scene() board.Scene {
 	pos := m.position()
 	s := board.NewScene(pos.Board)
 	s.Theme, s.Style = board.Theme(m.cfg.BoardTheme()), m.style()
+	s.Blocks = board.Blocks(m.cfg.Blocks())
 	s.Flip, s.Now, s.Still, s.Anims = m.flipped(), m.elapsed(), !m.o.Animations, m.anims
 	s.Tempo = m.tempo()
 	s.LastMove = m.lastMove()

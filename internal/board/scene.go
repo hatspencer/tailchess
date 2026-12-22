@@ -43,6 +43,7 @@ type Scene struct {
 
 	Theme       Theme
 	Style       Style
+	Blocks      Blocks
 	Coordinates bool
 }
 
@@ -51,7 +52,7 @@ func NewScene(squares [64]chess.Piece) Scene {
 	return Scene{
 		Squares: squares,
 		Cursor:  chess.NoSquare, Selected: chess.NoSquare, Check: chess.NoSquare, Mate: chess.NoSquare,
-		Theme: Classic, Style: Auto, Coordinates: true,
+		Theme: Classic, Style: Auto, Blocks: Quadrant, Coordinates: true,
 	}
 }
 
@@ -110,6 +111,8 @@ type marks struct {
 	cursor          bool
 	target          float64 // size of the mark
 	capture         bool
+	// stands is set by the painter once the piece on the square is painted.
+	stands bool
 }
 
 // stage is a scene worked out for one instant: what each square shows and which pieces stand

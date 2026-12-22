@@ -109,20 +109,62 @@ func TestFrameIsAFunctionOfTime(t *testing.T) {
 
 // The launcher shows the mark where the splash ends, so the two are the same picture.
 func TestSplashEndsInTheMark(t *testing.T) {
-	colour(t, "none", true)
-	for h := MinHeight; h < 60; h++ {
-		w := markW + 20
-		frame := Frame(w, h, Duration)
-		mark := MarkRows(w, markMinHeight)
-		at := slices.IndexFunc(frame, func(r string) bool { return strings.TrimSpace(r) != "" })
-		if at < 0 || at+len(mark) > h {
-			t.Fatalf("height %d: no mark in the frame", h)
+	const x0 = 10
+	w := markW + 2*x0
+	for _, p := range profiles {
+		colour(t, p, true)
+		mark := cells(MarkRows(w, markMinHeight))
+		step := 1
+		if p != "none" {
+			step = 5
 		}
-		for i, r := range mark {
-			if got := ansi.Cut(frame[at+i], 10, 10+markW); got != r {
-				t.Errorf("height %d row %d:\n%q\n%q", h, i, got, r)
+		for h := MinHeight; h < 60; h += step {
+			frame := cells(Frame(w, h, Duration))
+			// The rows of the rank. The board of the splash goes on around the knight.
+			same := func(top int) bool {
+				for i := rankY0 / 2; i < len(mark); i++ {
+					if !slices.EqualFunc(frame[top+i][x0+rankX0:x0+markW], mark[i][rankX0:], func(a, b uv.Cell) bool { return a.Equal(&b) }) {
+						return false
+					}
+				}
+				return true
+			}
+			at := 0
+			for at+len(mark) < h && !same(at) {
+				at++
+			}
+			if !same(at) {
+				t.Fatalf("%s, height %d: no mark in the frame", p, h)
+			}
+			if p != "none" {
+				continue
+			}
+			for i, r := range MarkRows(w, markMinHeight) {
+				if got := ansi.Cut(Frame(w, h, Duration)[at+i], x0, x0+markW); got != r {
+					t.Errorf("height %d row %d:\n%q\n%q", h, i, got, r)
+				}
 			}
 		}
+	}
+}
+
+// Each piece stands inside its square, and a knight that nods keeps his foot.
+func TestThePiecesStandInTheirPlaces(t *testing.T) {
+	for r, s := range letterSprites() {
+		x0, y0, x1, y1 := s.w, s.h, 0, 0
+		for i, c := range s.t {
+			if c.a >= .5 {
+				x, y := i%s.w, i/s.w
+				x0, y0, x1, y1 = min(x0, x), min(y0, y), max(x1, x), max(y1, y)
+			}
+		}
+		if x0 < 1 || x1 > s.w-2 || y1 != 2*(tileH-1)-1 {
+			t.Errorf("%c is at %d to %d across and %d to %d down", r, x0, x1, y0, y1)
+		}
+	}
+	still, nod := knightSprites()[pose{}], knightSprites()[pose{nod: true}]
+	if foot := still.w * 2 * (knightH - 2); !slices.Equal(still.t[foot:], nod.t[foot:]) || slices.Equal(still.t, nod.t) {
+		t.Error("a nod moves the foot, or nothing")
 	}
 }
 

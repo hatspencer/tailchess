@@ -29,6 +29,7 @@ The topic "Game modes and clocks" lists the times of each mode.
 |:--|:--|:--|
 | `board_theme` | `classic` | The colours of the board: `classic`, `green`, `blue`, `midnight` or `mono` |
 | `pieces` | `auto` | The pieces: `pixel`, `glyph`, `letter`, or `auto` for what fits the terminal |
+| `blocks` | `quadrant` | The characters that the board is drawn with: `quadrant`, `octant` or `half` |
 | `theme` | empty | The colours of all other text. When it is empty, tchess follows your terminal |
 | `animations` | `on` | The splash, the moving pieces, the captures and the spinners |
 | `fps` | `auto` | The most frames each second while pieces move: `30`, `20`, `15` or `auto` |
@@ -37,6 +38,17 @@ The topic "Game modes and clocks" lists the times of each mode.
 
 With `auto`, the size of the terminal sets the first frame rate. The rate goes down while frames are
 slow. A fixed rate of `15` sends less data over a slow SSH connection.
+
+Each character cell of the board shows two colours, and `blocks` sets which shapes divide the cell:
+
+- `quadrant` divides a cell in four. Nearly each terminal and font has these characters.
+- `octant` divides a cell in eight, so that the pieces have the smoothest edges. The characters are
+  from Unicode 16. If the pieces have holes, boxes or question marks, your font does not have them.
+  An exported recording always uses `quadrant`, because VHS does not have them.
+- `half` divides a cell in two. Use it when the quadrants do not fit together in your font.
+
+A terminal with true colour shows the pieces with light, shadow and smooth edges, on squares of wood.
+A terminal with 256 or 16 colours shows them in flat colours.
 
 ## Updates
 

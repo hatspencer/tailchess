@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"tailchess/internal/app"
+	"tailchess/internal/board"
 	"tailchess/internal/cli"
 	"tailchess/internal/config"
 	"tailchess/internal/highlights"
@@ -170,11 +171,16 @@ func tapeOf(o reel.TapeOptions, bin string, cfg *config.Config, r request, momen
 	o.Command = []string{bin, "highlights", "play", r.id, "--speed", string(r.speed), "--moments", showreel.Encode(moments)}
 	o.Length = length
 	o.Env = map[string]string{tool.Env("DATA_DIR"): filepath.Dir(store.Dir())}
-	for _, name := range []string{"board_theme", "pieces", "animations", "fps", "theme"} {
+	for _, name := range []string{"board_theme", "pieces", "blocks", "animations", "fps", "theme"} {
 		k, _ := config.Lookup(name)
 		if v := cfg.Get(name); v != "" {
 			o.Env[k.Env()] = v
 		}
+	}
+	// The font of VHS has no octants: the pieces would have holes.
+	if board.Blocks(cfg.Blocks()) == board.Octant {
+		k, _ := config.Lookup("blocks")
+		o.Env[k.Env()] = string(board.Quadrant)
 	}
 	if r.args.Has("board-theme") {
 		k, _ := config.Lookup("board_theme")

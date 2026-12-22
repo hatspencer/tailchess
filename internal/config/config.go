@@ -106,6 +106,7 @@ var Keys = []Key{
 	{Name: "autosave", Type: Bool, Default: "on", Help: "Save a hosted game after every move, so it can be continued later"},
 	{Name: "board_theme", Type: Enum, Default: "classic", Values: fixed(BoardThemes), Help: "Colours of the board"},
 	{Name: "pieces", Type: Enum, Default: "auto", Values: fixed(PieceStyles), Help: "How pieces are drawn; auto picks what fits the terminal"},
+	{Name: "blocks", Type: Enum, Default: "quadrant", Values: fixed(BlockSets), Help: "Characters the board is drawn with; octant is finer and needs a terminal with Unicode 16, half is for a font without quadrants"},
 	{Name: "sound", Type: Bool, Default: "on", Help: "Ring the terminal bell when the opponent moves"},
 	{Name: "splash", Type: Bool, Default: "on", Help: "Show the splash at start-up"},
 	{Name: "theme", Type: Enum, Values: themeNames, Help: "Colour theme; empty follows the tool's default"},

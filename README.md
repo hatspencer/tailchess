@@ -85,8 +85,8 @@ with `tchess solo --level 5`, in the launcher, or with the `bot_level` setting.
 
 ## Features
 
-- Pixel-art pieces with animations. A small terminal gets chess symbols, and a terminal without
-  colour gets letters.
+- Shaded pieces on squares of wood, with animations. A small terminal gets chess symbols, and a
+  terminal without colour gets letters.
 - Keyboard, mouse or typed moves such as `Nf3`.
 - Clocks from bullet to classical, a custom time, or no clock.
 - Draw offers, requests to take a move back, and rematches.
@@ -217,6 +217,7 @@ Change a setting in the launcher or with `tchess config set <key> <value>`.
 | `autosave` | `on` | `on`, `off` |
 | `board_theme` | `classic` | `classic`, `green`, `blue`, `midnight`, `mono` |
 | `pieces` | `auto` | `auto`, `pixel`, `glyph`, `letter` |
+| `blocks` | `quadrant` | `quadrant`, `octant`, `half` |
 | `sound` | `on` | `on`, `off` |
 | `splash` | `on` | `on`, `off` |
 | `theme` | follows the terminal | a colour theme. The shell completion lists them |

@@ -226,7 +226,7 @@ func TestTapeOf(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := request{args: args, id: id, snap: snap, speed: showreel.Fast}
-	cfg := config.Load("", map[string]string{"pieces": "letter", "board_theme": "blue"})
+	cfg := config.Load("", map[string]string{"pieces": "letter", "blocks": "half", "board_theme": "blue"})
 	got := tapeOf(reel.TapeOptions{Out: "/tmp/x.gif", Cols: 100, Rows: 34}, "/bin/tool", cfg, r, moments, 9*time.Second)
 	want := []string{"/bin/tool", "highlights", "play", "0opera1", "--speed", "fast", "--moments", "30:2:Queen sacrifice;32:1:Checkmate"}
 	if !slices.Equal(got.Command, want) {
@@ -235,13 +235,18 @@ func TestTapeOf(t *testing.T) {
 	if got.Length != 9*time.Second || got.Out != "/tmp/x.gif" || got.Cols != 100 || got.Rows != 34 {
 		t.Errorf("tape %+v", got)
 	}
-	for k, v := range map[string]string{"DATA_DIR": data, "BOARD_THEME": "green", "PIECES": "letter"} {
+	for k, v := range map[string]string{"DATA_DIR": data, "BOARD_THEME": "green", "PIECES": "letter", "BLOCKS": "half"} {
 		if got.Env[tool.Env(k)] != v {
 			t.Errorf("%s = %q, want %q", k, got.Env[tool.Env(k)], v)
 		}
 	}
 	if _, err := reel.Tape(got); err != nil {
 		t.Errorf("the tape is not valid: %v", err)
+	}
+	cfg = config.Load("", map[string]string{"blocks": "octant"})
+	got = tapeOf(reel.TapeOptions{}, "/bin/tool", cfg, r, moments, time.Second)
+	if v := got.Env[tool.Env("BLOCKS")]; v != "quadrant" {
+		t.Errorf("BLOCKS = %q in the tape, and VHS has no octants", v)
 	}
 }
 
